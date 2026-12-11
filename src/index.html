@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de aula</title>
+<link rel="icon" href="data:,">
+<style>__CSS__</style>
+</head>
+<body>
+<div id="printhead" class="printhead"></div>
+<header class="topbar">
+  <div class="brand"><span class="logo" data-icon="seat"></span><span>Mapa de aula</span></div>
+  <button id="classBtn" class="pill classbtn" title="Cambiar de clase"><span id="className"></span><span data-icon="chev"></span></button>
+  <nav id="arrTabs" class="tabs" aria-label="Distribuciones"></nav>
+  <div class="spacer"></div>
+  <button id="undoBtn" class="iconbtn" title="Deshacer (Ctrl+Z)" data-icon="undo" disabled></button>
+  <button id="shareBtn" class="pill" title="Compartir con otro profe"><span data-icon="share"></span><span>Compartir</span></button>
+  <button id="themeBtn" class="iconbtn" title="Ajustes" data-icon="gear"></button>
+</header>
+<div class="banner" id="banner" hidden></div>
+<main class="app" id="app">
+  <aside class="side">
+    <nav class="sidetabs" id="sidetabs"><button data-stab="design">Aula</button><button data-stab="list" class="on">Alumnos</button><button data-stab="student">Ficha</button><button data-stab="brush">Pistas</button></nav>
+    <div class="spanel" id="pDesign" hidden><div class="dsg" id="dsg"></div></div>
+    <div class="spanel" id="pList">
+    <div class="side-head"><h2>Alumnos</h2><span class="count" id="count">0</span>
+      <div class="addrow"><button class="iconbtn" id="addOrla" title="Orla de Educamos (PDF)" data-icon="file"></button><button class="iconbtn" id="addPhotos" title="Carpeta de fotos" data-icon="camera"></button><button class="iconbtn" id="addStuBtn" title="Escribir o pegar la lista" data-icon="plus"></button></div></div>
+    <label class="search"><span data-icon="search"></span><input id="q" placeholder="Buscar" autocomplete="off"></label>
+    <div class="list" id="list"></div>
+    <div class="pfoot"><button class="pill primary" id="autoBtn"><span data-icon="sparkle"></span>Colocar</button><span class="spacer"></span><button class="pill ghost" data-stab="brush">Pistas →</button></div>
+    <div class="legend" id="legend" hidden></div>
+    </div>
+    <div class="spanel" id="pStudent" hidden><div class="swrap" id="swrap"></div></div>
+    <div class="spanel" id="pBrush" hidden><div id="bopts" class="bopts"></div><div class="list" id="blist"></div></div>
+  </aside>
+  <section class="stagewrap"><section class="stage" id="stage"></section><div class="roomtools" id="roomTools"></div></section>
+  <aside class="drawer" id="drawer"><div class="dwrap" id="dwrap"></div></aside>
+</main>
+<div id="hint" class="hint" hidden></div>
+<div id="toasts"></div>
+<div id="modal" class="modal" hidden><div class="mcard" id="mcard"></div></div>
+<input type="file" id="dirInput" webkitdirectory multiple hidden>
+<input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden>
+<script>__JS__</script>
+</body>
+</html>

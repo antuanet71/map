@@ -1,0 +1,225 @@
+/* ---------------- Orla de Educamos (PDF) ----------------
+   Lector mínimo de PDF hecho a mano: todo ocurre en este navegador, el PDF no sale nunca del ordenador.
+   Saca las fotos (JPEG incrustados), el texto que hay justo debajo de cada foto ("1.Apellidos, Nombre (GRUPO)")
+   y la cabecera (Clase, Materia, Curso). */
+async function inflatePDF(bytes) {
+  const tryWith = async fmt => {
+    const ds = new DecompressionStream(fmt);
+    const w = ds.writable.getWriter(); w.write(bytes).catch(() => { }); w.close().catch(() => { });
+    const r = ds.readable.getReader(), parts = []; let n = 0;
+    try { for (; ;) { const { done, value } = await r.read(); if (done) break; parts.push(value); n += value.length; } }
+    catch (e) { if (!n) throw e; } // datos con basura al final: nos quedamos con lo leído
+    const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  };
+  try { return await tryWith('deflate'); } catch { return await tryWith('deflate-raw'); }
+}
+function bytesToBin(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; }
+
+async function parseOrlaPDF(u8) {
+  const bin = bytesToBin(u8);
+  if (!bin.startsWith('%PDF')) throw new Error('No es un PDF');
+  // objetos
+  const objs = new Map();
+  const re = /(\d+)\s+(\d+)\s+obj\b/g; let m;
+  while ((m = re.exec(bin))) {
+    const start = m.index + m[0].length;
+    let end = bin.indexOf('endobj', start); if (end < 0) end = bin.length;
+    objs.set(+m[1], { start, end });
+  }
+  const body = id => { const o = objs.get(id); return o ? bin.slice(o.start, o.end) : ''; };
+  const dictOf = id => { const b = body(id); const i = b.indexOf('stream'); return i >= 0 ? b.slice(0, i) : b; };
+  const ref = (d, key) => { const r = new RegExp('/' + key + '\\s+(\\d+)\\s+\\d+\\s+R').exec(d); return r ? +r[1] : null; };
+  const num = (d, key) => {
+    const r = new RegExp('/' + key + '\\s+(\\d+)(\\s+\\d+\\s+R)?').exec(d); if (!r) return null;
+    return r[2] ? +(/^\s*(\d+)/.exec(body(+r[1])) || [])[1] : +r[1];
+  };
+  const rawStream = id => {
+    const o = objs.get(id); if (!o) return null;
+    const b = bin.slice(o.start, o.end); const i = b.search(/stream\r?\n/); if (i < 0) return null;
+    const s0 = o.start + i + (b[i + 6] === '\r' ? 8 : 7);
+    const len = num(b.slice(0, i), 'Length');
+    let s1 = len && bin.slice(s0 + len, s0 + len + 12).match(/^\s*endstream/) ? s0 + len : bin.lastIndexOf('endstream', o.end);
+    while (s1 > s0 && (bin[s1 - 1] === '\n' || bin[s1 - 1] === '\r') && !len) s1--;
+    return u8.subarray(s0, s1);
+  };
+  const stream = async id => {
+    const d = dictOf(id), raw = rawStream(id); if (!raw) return '';
+    return /\/FlateDecode/.test(d) ? bytesToBin(await inflatePDF(raw)) : bytesToBin(raw);
+  };
+  // dict inline o referencia: devuelve el texto del diccionario de /Key
+  const subDict = (d, key) => {
+    const r = new RegExp('/' + key + '\\s*(<<|\\d+\\s+\\d+\\s+R)').exec(d); if (!r) return '';
+    if (r[1] !== '<<') return dictOf(+r[1]);
+    let i = r.index + r[0].length, depth = 1; const st = i;
+    while (i < d.length && depth) { if (d.startsWith('<<', i)) { depth++; i += 2; } else if (d.startsWith('>>', i)) { depth--; i += 2; } else i++; }
+    return d.slice(st, i - 2);
+  };
+  const entries = d => { const out = {}; const r = /\/([^\s/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g; let x; while ((x = r.exec(d))) out[x[1]] = +x[2]; return out; };
+
+  // tablas de caracteres (ToUnicode)
+  const fontCache = new Map();
+  const hexToStr = h => { let s = ''; for (let i = 0; i + 3 < h.length + 0; i += 4) s += String.fromCharCode(parseInt(h.substr(i, 4), 16)); if (h.length === 2) s = String.fromCharCode(parseInt(h, 16)); return s; };
+  async function loadFont(id) {
+    if (fontCache.has(id)) return fontCache.get(id);
+    const d = dictOf(id), tu = ref(d, 'ToUnicode'), f = { map: new Map(), bytes: /Identity-H|Type0/.test(d) ? 2 : 1 };
+    if (tu) {
+      const cm = await stream(tu);
+      const cs = /begincodespacerange\s*<([0-9a-fA-F]+)>/.exec(cm); if (cs) f.bytes = cs[1].length / 2;
+      for (const blk of cm.match(/beginbfchar([\s\S]*?)endbfchar/g) || [])
+        for (const x of blk.matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]*)>/g)) f.map.set(parseInt(x[1], 16), hexToStr(x[2]));
+      for (const blk of cm.match(/beginbfrange([\s\S]*?)endbfrange/g) || [])
+        for (const x of blk.matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(<([0-9a-fA-F]+)>|\[([^\]]*)\])/g)) {
+          const a = parseInt(x[1], 16), b = parseInt(x[2], 16);
+          if (x[4] !== undefined) { const base = parseInt(x[4], 16); for (let c = a; c <= b && c - a < 65536; c++) f.map.set(c, String.fromCharCode(base + c - a)); }
+          else { const arr = [...x[5].matchAll(/<([0-9a-fA-F]*)>/g)]; arr.forEach((y, k) => f.map.set(a + k, hexToStr(y[1]))); }
+        }
+    }
+    fontCache.set(id, f); return f;
+  }
+  const WIN = { 128: '€', 145: '‘', 146: '’', 147: '“', 148: '”', 150: '–', 151: '—' };
+  const decode = (font, bytes) => {
+    let s = '';
+    if (font && font.map.size) {
+      for (let i = 0; i + font.bytes <= bytes.length; i += font.bytes) {
+        let c = 0; for (let k = 0; k < font.bytes; k++) c = c * 256 + bytes.charCodeAt(i + k);
+        s += font.map.get(c) ?? '';
+      }
+    } else for (const ch of bytes) { const c = ch.charCodeAt(0); s += WIN[c] || ch; }
+    return s;
+  };
+
+  // páginas
+  const pages = [...objs.keys()].filter(id => /\/Type\s*\/Page\b(?!s)/.test(dictOf(id))).sort((a, b) => a - b);
+  const result = { students: [], header: [] };
+  for (const pid of pages) {
+    const pd = dictOf(pid);
+    let res = subDict(pd, 'Resources');
+    if (!res) { const par = ref(pd, 'Parent'); if (par) res = subDict(dictOf(par), 'Resources'); }
+    const fonts = entries(subDict(res, 'Font')), xobj = entries(subDict(res, 'XObject'));
+    const fontObjs = {}; for (const [k, id] of Object.entries(fonts)) fontObjs[k] = await loadFont(id);
+    let contentIds = [];
+    const ca = /\/Contents\s*\[([^\]]*)\]/.exec(pd);
+    if (ca) contentIds = [...ca[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(x => +x[1]); else { const c = ref(pd, 'Contents'); if (c) contentIds = [c]; }
+    let content = ''; for (const c of contentIds) content += (await stream(c)) + '\n';
+
+    // intérprete de contenido (solo lo necesario)
+    const runs = [], imgs = [];
+    let ctm = [1, 0, 0, 1, 0, 0], clip = null, clipId = 0, lastRect = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
+    const stack = [];
+    const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+    const pt = (x, y, M) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+    const ops = [];
+    const tok = /\s*(?:(\/[^\s/<>\[\]()%{}]*)|(\((?:\\[\s\S]|[^\\)])*\))|(<<|>>)|(<[0-9a-fA-F\s]*>)|(\[|\])|([-+]?\d*\.?\d+)|([A-Za-z'"*0-9]+)|(%[^\n]*)|([\s\S]))/y;
+    // las cadenas (…) pueden llevar paréntesis anidados: se tratan aparte
+    let i = 0; const L = content.length; let operands = [], arrStack = null;
+    const readLiteral = () => {
+      let depth = 1, out = ''; i++;
+      while (i < L && depth) {
+        const ch = content[i];
+        if (ch === '\\') {
+          const n = content[i + 1];
+          const esc = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', '(': '(', ')': ')', '\\': '\\' };
+          if (n in esc) { out += esc[n]; i += 2; }
+          else if (/[0-7]/.test(n)) { const o = /^[0-7]{1,3}/.exec(content.slice(i + 1, i + 4))[0]; out += String.fromCharCode(parseInt(o, 8)); i += 1 + o.length; }
+          else i += 2;
+        } else { if (ch === '(') depth++; if (ch === ')') { depth--; if (!depth) { i++; break; } } out += ch; i++; }
+      }
+      return { s: out };
+    };
+    while (i < L) {
+      const ch = content[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '%') { while (i < L && content[i] !== '\n') i++; continue; }
+      let v;
+      if (ch === '(') v = readLiteral();
+      else if (ch === '<' && content[i + 1] !== '<') { const e = content.indexOf('>', i); const h = content.slice(i + 1, e).replace(/\s/g, ''); i = e + 1; let s = ''; for (let k = 0; k < h.length; k += 2) s += String.fromCharCode(parseInt((h.substr(k, 2) + '0').slice(0, 2), 16)); v = { s }; }
+      else if (ch === '[') { arrStack = []; i++; continue; }
+      else if (ch === ']') { v = { a: arrStack }; arrStack = null; i++; }
+      else if (ch === '/') { tok.lastIndex = i; const x = tok.exec(content); i = tok.lastIndex; v = { n: x[1].slice(1) }; }
+      else if (/[-+.\d]/.test(ch)) { const x = /^[-+]?\d*\.?\d+/.exec(content.slice(i, i + 32)); if (!x) { i++; continue; } i += x[0].length; v = +x[0]; }
+      else if (ch === '<' || ch === '>') { i += 2; continue; } // diccionarios inline: se ignoran
+      else {
+        const x = /^[A-Za-z'"*0-9]+/.exec(content.slice(i, i + 16)); if (!x) { i++; continue; } i += x[0].length;
+        const op = x[0], a = operands; operands = [];
+        if (op === 'BI') { const e = content.indexOf('EI', i); i = e < 0 ? L : e + 2; continue; }
+        switch (op) {
+          case 'q': stack.push({ ctm, clip, clipId }); break;
+          case 'Q': { const s = stack.pop(); if (s) ({ ctm, clip, clipId } = s); break; }
+          case 'cm': ctm = mul(a.slice(-6), ctm); break;
+          case 're': { const [x0, y0, w, h] = a.slice(-4); const p1 = pt(x0, y0, ctm), p2 = pt(x0 + w, y0 + h, ctm); lastRect = { x0: Math.min(p1[0], p2[0]), y0: Math.min(p1[1], p2[1]), x1: Math.max(p1[0], p2[0]), y1: Math.max(p1[1], p2[1]) }; break; }
+          case 'W': case 'W*': if (lastRect) { clip = lastRect; clipId = ++clipCounter; } break;
+          case 'BT': tm = tlm = [1, 0, 0, 1, 0, 0]; break;
+          case 'Tf': font = fontObjs[a[a.length - 2]?.n] || null; break;
+          case 'TL': lead = a[0]; break;
+          case 'Td': tlm = mul([1, 0, 0, 1, a[0], a[1]], tlm); tm = tlm; break;
+          case 'TD': lead = -a[1]; tlm = mul([1, 0, 0, 1, a[0], a[1]], tlm); tm = tlm; break;
+          case 'Tm': tlm = tm = a.slice(-6); break;
+          case 'T*': tlm = mul([1, 0, 0, 1, 0, -lead], tlm); tm = tlm; break;
+          case "'": case '"': case 'Tj': case 'TJ': {
+            if (op === "'" || op === '"') { tlm = mul([1, 0, 0, 1, 0, -lead], tlm); tm = tlm; }
+            const last = a[a.length - 1];
+            let s = '';
+            if (last && last.a) for (const el of last.a) { if (el && el.s !== undefined) s += decode(font, el.s); else if (typeof el === 'number' && el < -250) s += ' '; }
+            else if (last && last.s !== undefined) s = decode(font, last.s);
+            const M = mul(tm, ctm), [x, y] = [M[4], M[5]];
+            if (s) runs.push({ s, x, y, clip, clipId, rot: Math.abs(M[1]) > Math.abs(M[0]) });
+            break;
+          }
+          case 'Do': {
+            const name = a[a.length - 1]?.n, id = xobj[name]; if (!id) break;
+            const d = dictOf(id); if (!/\/Subtype\s*\/Image/.test(d)) break;
+            const p0 = pt(0, 0, ctm), p1 = pt(1, 1, ctm);
+            imgs.push({ id, d, x0: Math.min(p0[0], p1[0]), y0: Math.min(p0[1], p1[1]), x1: Math.max(p0[0], p1[0]), y1: Math.max(p0[1], p1[1]) });
+            break;
+          }
+        }
+        continue;
+      }
+      if (arrStack) arrStack.push(v); else operands.push(v);
+    }
+
+    // agrupa el texto por recorte (cada bloque de nombre tiene el suyo) y lo ordena por líneas
+    const blocks = new Map();
+    for (const r of runs) { if (r.rot) continue; const k = r.clipId || ('y' + Math.round(r.y)); if (!blocks.has(k)) blocks.set(k, { clip: r.clip, runs: [] }); blocks.get(k).runs.push(r); }
+    const blockList = [...blocks.values()].map(b => {
+      const lines = [];
+      for (const r of [...b.runs].sort((p, q) => q.y - p.y || p.x - q.x)) {
+        const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5); if (ln) ln.r.push(r); else lines.push({ y: r.y, r: [r] });
+      }
+      const text = lines.map(l => l.r.sort((p, q) => p.x - q.x).map(r => r.s).join('').trim());
+      const xs = b.runs.map(r => r.x), ys = b.runs.map(r => r.y);
+      const box = b.clip || { x0: Math.min(...xs), x1: Math.max(...xs) + 40, y0: Math.min(...ys), y1: Math.max(...ys) + 8 };
+      return { lines: text.filter(Boolean), box, used: false };
+    });
+
+    // cada foto con el bloque de texto que tiene justo debajo
+    const photosOnPage = imgs.filter(im => /DCTDecode/.test(im.d) && (im.y1 - im.y0) > (im.x1 - im.x0) * 0.9);
+    for (const im of photosOnPage.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0)) {
+      const cx = (im.x0 + im.x1) / 2, h = im.y1 - im.y0;
+      let best = null, bd = Infinity;
+      for (const b of blockList) {
+        if (b.used) continue;
+        const bx = (b.box.x0 + b.box.x1) / 2, gap = im.y0 - b.box.y1;
+        if (Math.abs(bx - cx) > (im.x1 - im.x0) * 0.75 || gap < -h * 0.25 || gap > h * 0.6) continue;
+        const d = Math.abs(gap) + Math.abs(bx - cx);
+        if (d < bd) { bd = d; best = b; }
+      }
+      if (!best) continue;
+      best.used = true;
+      const raw = rawStream(im.id); if (!raw) continue;
+      let txt = '';
+      for (const l of best.lines) txt += (txt && !/-$/.test(txt) ? ' ' : '') + l;
+      txt = txt.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
+      const mm = /^\s*(\d+)\s*[.)\-]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
+      const name = (mm[2] || txt).replace(/,\s*$/, '').trim();
+      if (!name) continue;
+      result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice() });
+    }
+    for (const b of blockList) if (!b.used) result.header.push(...b.lines);
+  }
+  const hv = key => { for (const l of result.header) { const x = new RegExp('^\\s*' + key + '\\s*:\\s*(.+)$', 'i').exec(l); if (x) return x[1].trim(); } return ''; };
+  result.clase = hv('Clase'); result.materia = hv('Materia'); result.curso = hv('Curso escolar') || hv('Curso');
+  result.students.sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9));
+  return result;
+}
+let clipCounter = 0;
