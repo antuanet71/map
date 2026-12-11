@@ -599,3 +599,21 @@ aside.side{position:relative}
 .list .stu .nm{font-size:12.5px;font-weight:600;max-width:100%;flex:none}
 .list .stu.placed{opacity:.5}
 .list .stu .dots .dot{width:12px;height:12px}
+
+/* ayuda y recorrido */
+.tip-pop{position:fixed;z-index:60;width:300px;background:var(--surface);border-radius:16px;box-shadow:0 18px 50px rgba(30,20,10,.25),0 0 0 1px rgba(0,0,0,.04);padding:14px 16px 12px;animation:pop .18s ease}
+.tip-pop b{font-size:15px;display:block;margin:2px 0 4px}
+.tip-pop p{margin:0 0 12px;font-size:13.5px;line-height:1.45;color:#4a4652}
+.tipn{font-size:11px;font-weight:650;color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
+.tipbar{display:flex;align-items:center;gap:6px}
+.tipbar .pill{height:32px;padding:0 14px;font-size:13px}
+.tipfocus{outline:3px solid var(--accent)!important;outline-offset:4px;border-radius:12px;position:relative;z-index:59}
+.help-list{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.hitem{display:flex;gap:12px;align-items:flex-start}
+.hic{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 10%,#fff);color:var(--accent);display:grid;place-items:center;flex:none}
+.hic svg{width:18px;height:18px}
+.hitem b{font-size:14px}
+.hitem p{margin:2px 0 0;font-size:13px;color:var(--muted);line-height:1.45}
+.hkeys{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:4px}
+kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1px 6px;border:1px solid var(--line)}
+.banner .pill{margin-left:6px}

@@ -11,6 +11,7 @@ const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
 
 const ICON = {
+  help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   upall: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/><path d="M14 4h6M14 8h6"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
@@ -364,7 +365,7 @@ function render() {
   // banner
   const banner = $('#banner');
   if (c.demo) {
-    banner.innerHTML = `Estás viendo una clase de ejemplo. Arrastra alumnos a las mesas para probar. <button class="pill primary" id="startMine">Crear mi clase</button>`;
+    banner.innerHTML = `Esta es una clase de ejemplo: toca, arrastra y prueba. <button class="pill" id="tourBtn">Ver recorrido</button><button class="pill primary" id="startMine">Crear mi clase</button>`;
   } else if (photoState === 'needs-permission') {
     banner.innerHTML = `Tus fotos están guardadas en «${esc(photoDir.name)}». <button class="pill primary" id="reconnect">Mostrar fotos</button>`;
   } else banner.innerHTML = '';
@@ -1054,6 +1055,69 @@ function fitSeatsToClass() {
   const xs = seatIds(L).length - L.groups * L.groupSize;
   const g = Math.max(1, Math.ceil(Math.max(0, n - xs) / L.groupSize));
   if (g !== L.groups) setLayout({ groups: g });
+}
+
+/* ---------------- ayuda: manual breve y recorrido con consejos ---------------- */
+const TOUR = [
+  { sel: '#sidetabs [data-stab="design"]', tab: 'design', t: 'Tu aula', d: 'Elige la forma, las mesas y si van en filas o en espiga. La puerta y la mesa del profesor se arrastran; toca una pared para poner ventanas.' },
+  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla de Educamos, de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo.' },
+  { sel: '#stage .seat.filled', t: 'Clic y clic', d: 'Toca a un alumno y después su nuevo sitio. Si está ocupado, se cambian. También puedes arrastrarlo.' },
+  { sel: '#stage .seat.filled', t: 'Doble clic: su ficha', d: 'Nombre, pistas, con quién mejor no sentarlo y dónde se ha sentado antes.' },
+  { sel: '#autoBtn', tab: 'list', t: 'Colocar ✨', d: 'Propongo una colocación que reparte apoyos, separa a quien no funciona junto y no repite sitios ni compañeros.' },
+  { sel: '#sidetabs [data-stab="brush"]', tab: 'brush', t: 'Pistas', d: 'Elige una pista y toca a varios alumnos de una pasada. Son discretas: un punto de color. El ojo las oculta para proyectar.' },
+  { sel: '#stage .group', t: 'Mover y girar mesas', d: 'Arrastra una mesa entre otras y la fila se abre. Con el asa de la esquina la giras; con la × la quitas.' },
+  { sel: '.zoomctl', t: 'Zoom', d: 'Con la rueda del ratón te acercas al aula. Pulsa el porcentaje para verla entera.' },
+  { sel: '#arrTabs', t: 'Distribuciones', d: 'Guarda cada cambio de sitios con su fecha. Te aviso si alguien repite sitio o compañero.' },
+  { sel: '#shareBtn', t: 'Compartir', d: 'Imprime el plano o crea una imagen para otro profe. Nada sale por internet.' },
+  { sel: '#helpBtn', t: 'Siempre a mano', d: 'Aquí tienes el manual y puedes repetir este recorrido cuando quieras.' }
+];
+let tour = null;
+function startTour() { closeModal(); unpick(); tour = { i: 0 }; tourStep(0); }
+function endTour() {
+  tour = null; $('#tip').hidden = true; $$('.tipfocus').forEach(x => x.classList.remove('tipfocus'));
+  if (!S.settings.tourDone) { S.settings.tourDone = true; save(); }
+}
+function tourStep(i) {
+  if (!tour) return;
+  if (i < 0) i = 0;
+  if (i >= TOUR.length) return endTour();
+  tour.i = i; const st = TOUR[i];
+  if (st.tab && sideTab !== st.tab) setSideTab(st.tab);
+  setTimeout(placeTip, 60);
+}
+function placeTip() {
+  if (!tour) return;
+  const st = TOUR[tour.i], el = $(st.sel), tip = $('#tip');
+  $$('.tipfocus').forEach(x => x.classList.remove('tipfocus'));
+  if (!el) return tourStep(tour.i + 1);
+  el.classList.add('tipfocus');
+  tip.innerHTML = `<div class="tipn">${tour.i + 1} de ${TOUR.length}</div><b>${st.t}</b><p>${st.d}</p>
+    <div class="tipbar"><button class="linkbtn" id="tipSkip">Saltar</button><span class="spacer"></span>${tour.i ? '<button class="pill ghost" id="tipBack">Atrás</button>' : ''}<button class="pill primary" id="tipNext">${tour.i === TOUR.length - 1 ? 'Empezar' : 'Siguiente'}</button></div>`;
+  tip.hidden = false;
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, W = innerWidth, H = innerHeight;
+  let x, y, side;
+  if (r.right + tw + 18 < W && r.left < W * .45) { x = r.right + 14; y = r.top + r.height / 2 - th / 2; side = 'l'; }
+  else if (r.bottom + th + 18 < H) { x = r.left + r.width / 2 - tw / 2; y = r.bottom + 14; side = 't'; }
+  else { x = r.left + r.width / 2 - tw / 2; y = r.top - th - 14; side = 'b'; }
+  x = Math.max(12, Math.min(W - tw - 12, x)); y = Math.max(12, Math.min(H - th - 12, y));
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.dataset.side = side;
+}
+function openHelp() {
+  const item = (ic, t, d) => `<div class="hitem"><span class="hic">${ICON[ic] || ''}</span><div><b>${t}</b><p>${d}</p></div></div>`;
+  modal(`<h3>Cómo funciona</h3><div class="help-list">
+    ${item('layout', '1 · Aula', 'Forma (alargada, cuadrada o ancha), mesas de 2, 4 o 5, en filas o en espiga. Añade mesas individuales, dobles o triples y arrástralas donde quieras. Arrastra la puerta y la mesa del profesor; toca una pared para las ventanas.')}
+    ${item('camera', '2 · Alumnos', 'Sube la orla PDF de Educamos, una carpeta de fotos («Lucía García.jpg») o escribe la lista. Revisa los nombres antes de añadirlos.')}
+    ${item('seat', 'Colocar', 'Un clic en el alumno y otro en su sitio. Doble clic abre su ficha. ✨ Colocar propone una distribución. «Todos a la lista» levanta a toda la clase.')}
+    ${item('brush', '3 · Pistas', 'Elige una pista y toca a los alumnos. En «Editar» cambias nombres y colores o creas pistas nuevas. El ojo las oculta antes de proyectar.')}
+    ${item('rotR', 'Mesas', 'Arrastra una mesa entre otras y la fila se abre. Gírala con el asa de su esquina (doble clic la endereza). Quítala con la ×.')}
+    ${item('plus', 'Distribuciones', 'Cada cambio puede guardarse con fecha (+ arriba). Al mover a alguien te aviso si ya se sentó ahí o con ese compañero.')}
+    ${item('share', 'Compartir', 'Imprime o guarda una imagen. Fotos y pistas solo si tú lo eliges.')}
+    ${item('lock', 'Privacidad', 'Todo se queda en este ordenador. La app tiene bloqueada cualquier conexión a internet.')}
+    <div class="hkeys"><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Esc</kbd> soltar</span><span>Rueda: zoom</span></div></div>
+    <div class="mactions"><button class="pill" id="hTour">Ver el recorrido</button><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
+    card.classList.add('wide');
+    card.querySelector('#hTour').onclick = startTour;
+  });
 }
 
 /* ---------------- orla de Educamos ---------------- */
@@ -1815,6 +1879,9 @@ function bindUI() {
   $('#autoBtn').onclick = openAuto;
   $('#shareBtn').onclick = openShare;
   $('#themeBtn').onclick = openSettings;
+  $('#helpBtn').onclick = openHelp;
+  $('#tip').onclick = e => { if (e.target.closest('#tipNext')) tourStep(tour.i + 1); if (e.target.closest('#tipSkip')) endTour(); if (e.target.closest('#tipBack')) tourStep(tour.i - 1); };
+  window.addEventListener('resize', () => tour && placeTip());
   $('#roomTools').onclick = e => {
     if (e.target.closest('#allBack')) allToList();
     if (e.target.closest('#zIn')) setViewZoom(viewZoom * 1.25);
@@ -1838,6 +1905,7 @@ function bindUI() {
 
   $('#banner').onclick = e => {
     if (e.target.closest('#startMine')) openWizard(1);
+    if (e.target.closest('#tourBtn')) startTour();
     if (e.target.closest('#reconnect')) reconnectPhotos();
   };
   $('#arrTabs').onclick = e => {
@@ -1929,7 +1997,7 @@ function bindUI() {
 
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.matches('input,textarea')) { e.preventDefault(); undo(); }
-    if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(); else if (picked) unpick(); else if (brush) setBrush(null); }
+    if (e.key === 'Escape') { if (tour) endTour(); else if (!$('#modal').hidden) closeModal(); else if (picked) unpick(); else if (brush) setBrush(null); }
   });
   bindDnD();
   bindExtras();
@@ -1987,6 +2055,7 @@ async function boot() {
   bindUI();
   await loadOrlaPhotos();
   render();
+  if (cls().demo && !S.settings.tourDone) setTimeout(startTour, 700);
   try {
     const h = await DB.get('photoDir');
     if (h) {
