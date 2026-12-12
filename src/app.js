@@ -447,11 +447,22 @@ function fitRoom() {
   const st = $('#stage'), room = $('#room'), fit = $('#fit'); if (!room || !fit) return;
   room.style.transform = '';
   const w = room.offsetWidth, h = room.offsetHeight;
-  const aw = st.clientWidth - 40 - (document.body.classList.contains('wizopen') ? 450 : 0), ah = st.clientHeight - 40;
+  const aw = st.clientWidth - 40, ah = st.clientHeight - 40;
   roomScale = Math.min(1, aw / w, ah / h) * viewZoom;
   room.style.transform = roomScale < 1 ? `scale(${roomScale})` : '';
   fit.style.width = (w * roomScale) + 'px'; fit.style.height = (h * roomScale) + 'px';
+  applyPan();
 }
+/* el plano se mueve arrastrando el fondo; siempre queda al menos un trozo a la vista */
+let panX = 0, panY = 0;
+function applyPan() {
+  const st = $('#stage'), fit = $('#fit'); if (!st || !fit) return;
+  const fw = fit.offsetWidth, fh = fit.offsetHeight, keep = 120;
+  const mx = Math.max(0, (st.clientWidth + fw) / 2 - keep), my = Math.max(0, (st.clientHeight + fh) / 2 - keep);
+  panX = Math.max(-mx, Math.min(mx, panX)); panY = Math.max(-my, Math.min(my, panY));
+  fit.style.transform = `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px))`;
+}
+function centerRoom() { panX = panY = 0; applyPan(); }
 const seatPx = () => parseFloat(getComputedStyle(document.body).getPropertyValue('--seat')) || 78;
 function addExtra(size, rowIndex, afterKey) {
   const a = arr(), L = a.layout;
@@ -1607,26 +1618,36 @@ function setSideTab(t) {
 /* zoom del aula con la rueda (sin que el navegador haga zoom) y arrastrando el fondo para moverse */
 function setViewZoom(z, cx, cy) {
   const st = $('#stage'), room = $('#room'); if (!room) return;
-  z = Math.max(1, Math.min(3, z)); if (Math.abs(z - viewZoom) < .001) return;
+  z = Math.max(1, Math.min(3, z)); if (Math.abs(z - viewZoom) < .001) { if (z === 1 && cx == null) centerRoom(); return; }
   const r0 = room.getBoundingClientRect(), sr = st.getBoundingClientRect();
   if (cx == null) { cx = sr.left + sr.width / 2; cy = sr.top + sr.height / 2; }
   const rx = (cx - r0.left) / r0.width, ry = (cy - r0.top) / r0.height;
   viewZoom = z; fitRoom();
   const r1 = room.getBoundingClientRect();
-  st.scrollLeft += r1.left + rx * r1.width - cx; st.scrollTop += r1.top + ry * r1.height - cy;
+  panX -= r1.left + rx * r1.width - cx; panY -= r1.top + ry * r1.height - cy;
+  if (z === 1 && arguments.length < 2) panX = panY = 0;
+  applyPan();
   const zf = $('#zFit'); if (zf) zf.textContent = Math.round(viewZoom * 100) + '%';
   st.classList.toggle('zoomed', viewZoom > 1);
 }
+let suppressClick = false;
 function bindZoom() {
   const st = $('#stage');
   st.addEventListener('wheel', e => { e.preventDefault(); setViewZoom(viewZoom * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); }, { passive: false });
   let pan = null;
   st.addEventListener('pointerdown', e => {
-    if (viewZoom <= 1 || e.button !== 0 || brush || e.target.closest('.group,.seat,.door,.tdesk,.wallhit,.xrot,.roomtools')) return;
-    pan = { x: e.clientX, y: e.clientY, l: st.scrollLeft, t: st.scrollTop }; st.setPointerCapture(e.pointerId); st.classList.add('panning');
+    if (e.button !== 0 || e.target.closest('.group,.seat,.door,.tdesk,.wallhit,.xrot,.xhandle,.xdel,.roomtools,button')) return;
+    pan = { x: e.clientX, y: e.clientY, px: panX, py: panY, on: false, id: e.pointerId };
   });
-  st.addEventListener('pointermove', e => { if (pan) { st.scrollLeft = pan.l - (e.clientX - pan.x); st.scrollTop = pan.t - (e.clientY - pan.y); } });
-  const end = () => { pan = null; st.classList.remove('panning'); };
+  st.addEventListener('pointermove', e => {
+    if (!pan) return;
+    const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+    if (!pan.on) { if (Math.hypot(dx, dy) < 5) return; pan.on = true; st.setPointerCapture(pan.id); st.classList.add('panning'); }
+    panX = pan.px + dx; panY = pan.py + dy; applyPan();
+  });
+  st.addEventListener('click', e => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; } }, true);
+  st.addEventListener('dblclick', e => { if (!e.target.closest('.group,.seat,.door,.tdesk,.wallhit,.roomtools,button')) centerRoom(); });
+  const end = () => { if (pan && pan.on) { suppressClick = true; setTimeout(() => suppressClick = false, 50); } pan = null; st.classList.remove('panning'); };
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
 }
 function renderRoomTools() {
@@ -1669,11 +1690,11 @@ function designHTML() {
     <div class="dsec"><div class="seg">${[['normal', 'En filas'], ['espiga', 'En espiga']].map(([v, l]) => `<button class="${(L.style || 'normal') === v ? 'on' : ''}" data-set="style" data-val="${v}">${l}</button>`).join('')}</div></div>
     <div class="dsec two"><div><div class="lbl">Número</div><div class="stepper"><button data-step="groups" data-d="-1">−</button><b>${L.groups}</b><button data-step="groups" data-d="1">+</button></div></div>
       <div><div class="lbl">Por fila</div><div class="stepper"><button data-step="cols" data-d="-1">−</button><b>${L.cols}</b><button data-step="cols" data-d="1">+</button></div></div></div>
-    ${n && total !== n ? `<button class="linkbtn fitbtn" id="fit">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
+    ${n && total !== n ? `<button class="linkbtn fitbtn" id="fitSeats">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
     <p class="tip">Arrastra la puerta y la mesa del profesor. Toca una pared para poner o quitar ventanas.</p>
-    <div class="pfoot"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span><button class="pill primary" data-stab="brush">Pistas →</button></div>`;
+    <div class="pfoot"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
 }
 
 function openSettings() {
@@ -1707,7 +1728,7 @@ function themeHTML() {
   <div class="block"><h4>Tamaño de las fichas</h4><div class="seg">${[['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']].map(([v, l]) => `<button class="${st.size === v ? 'on' : ''}" data-size="${v}">${l}</button>`).join('')}</div></div>
   <div class="block"><h4>Punto de vista</h4><label class="switch">Pizarra abajo (como lo ve el profesor)<input type="checkbox" id="teacherView"${st.teacherView !== false ? ' checked' : ''}></label><p class="help">Apágalo para ver el aula como la ven los alumnos, con la pizarra arriba.</p></div>
   <div class="block"><h4>Pistas</h4><p class="help">Cambia el nombre o el color de cada pista, o crea las tuyas.</p>
-    <div class="plist">${allPistaKeys().map(k => `<div class="prow"><input type="color" class="pcolor" data-k="${k}" value="${pista(k).color}" title="Color"><input class="txt plabel" data-k="${k}" value="${esc(pl(k))}">${k.startsWith('c_') ? `<button class="iconbtn" data-delpista="${k.slice(2)}" title="Borrar esta pista">${ICON.close}</button>` : ''}</div>`).join('')}</div>
+    <div class="plist">${allPistaKeys().map(k => `<div class="prow"><button class="pcolor" data-k="${k}" title="Color"></button><input class="txt plabel" data-k="${k}" value="${esc(pl(k))}">${k.startsWith('c_') ? `<button class="iconbtn" data-delpista="${k.slice(2)}" title="Borrar esta pista">${ICON.close}</button>` : ''}</div>`).join('')}</div>
     <button class="pill" id="addPista">${ICON.plus}Nueva pista</button>
     <label class="switch">Mostrar pistas y avisos<input type="checkbox" id="showTags"${st.showTags ? ' checked' : ''}></label>
   <p class="help">Apágalas antes de proyectar el mapa en clase: los puntos de colores desaparecen y nadie ve nada.</p></div>
@@ -1772,11 +1793,44 @@ function renderBrushbar() {
   $('#bopts').innerHTML = `<div class="side-head"><h2>Pistas</h2>
       <button class="iconbtn${S.settings.showTags ? '' : ' off'}" id="eyeTags" title="${S.settings.showTags ? 'Ocultar pistas (para proyectar)' : 'Mostrar pistas'}">${S.settings.showTags ? ICON.eye : ICON.eyeOff}</button>
       <button class="linkbtn" id="editPistas">${editPistas ? 'Listo' : 'Editar'}</button></div>
-    ${editPistas ? `<div class="plist">${allPistaKeys().map(k => `<div class="prow"><input type="color" class="pcolor" data-k="${k}" value="${pista(k).color}"><input class="txt plabel" data-k="${k}" value="${esc(pl(k))}">${k.startsWith('c_') ? `<button class="iconbtn" data-delpista="${k.slice(2)}" title="Borrar">${ICON.close}</button>` : ''}</div>`).join('')}</div>
+    ${editPistas ? `<div class="plist">${allPistaKeys().map(k => `<div class="prow"><button class="pcolor" data-k="${k}" title="Color"></button><input class="txt plabel" data-k="${k}" value="${esc(pl(k))}">${k.startsWith('c_') ? `<button class="iconbtn" data-delpista="${k.slice(2)}" title="Borrar">${ICON.close}</button>` : ''}</div>`).join('')}</div>
       <button class="pill ghost" id="addPista">${ICON.plus}Nueva pista</button>`
     : `<div class="brows">${brushes().map(([v, l, d]) => `<button class="brow${brush === v ? ' on' : ''}" data-brush="${v}">${d ? `<i class="dot ${d}"></i>` : ICON.trash}<span>${l}</span>${d ? `<small>${count(v) || ''}</small>` : ''}</button>`).join('')}</div>
       <p class="tip">${brush ? 'Toca a los alumnos para marcarlos o desmarcarlos.' : 'Elige una pista y toca a los alumnos.'}</p>`}`;
+  paintPcolors($('#bopts'));
 }
+/* selector de color: paleta de colores bien distintos + código hexadecimal */
+const PALETTE = ['#2e9d5b', '#e0a019', '#2f74d0', '#8a4fd1', '#64748b', '#14a3a3', '#ee7a1f', '#d9468f', '#8b5a2b', '#8cc63f', '#1f3a8a', '#2b2b2b'];
+function paintPcolors(root) { $$('.pcolor', root).forEach(b => b.style.background = pista(b.dataset.k).color); }
+function setPistaColor(k, v) {
+  snapshot();
+  if (k.startsWith('c_')) customPistas().find(c => 'c_' + c.id === k).color = v;
+  else { S.settings.pistas = S.settings.pistas || {}; S.settings.pistas[k] = { ...(S.settings.pistas[k] || {}), color: v }; }
+  save(); applyPistaColors(); paintPcolors(document);
+}
+function openColorPop(btn) {
+  closeColorPop();
+  const k = btn.dataset.k, cur = pista(k).color.toLowerCase();
+  const pop = document.createElement('div'); pop.className = 'cpop'; pop.id = 'cpop';
+  pop.innerHTML = `<div class="cgrid">${PALETTE.map(c => `<button class="cdot${c === cur ? ' on' : ''}" data-col="${c}" title="${c}"></button>`).join('')}</div>
+    <label class="chex"><span class="cprev"></span><input id="chexIn" maxlength="7" spellcheck="false" value="${cur}" placeholder="#2f74d0"><button class="pill primary" id="chexOk">OK</button></label>`;
+  document.body.appendChild(pop);
+  $$('.cdot', pop).forEach(d => d.style.background = d.dataset.col);
+  const prev = pop.querySelector('.cprev'), inp = pop.querySelector('#chexIn');
+  const norm = v => { v = v.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(x => x + x).join(''); return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null; };
+  prev.style.background = cur;
+  inp.addEventListener('input', () => { const v = norm(inp.value); prev.style.background = v || 'transparent'; inp.classList.toggle('bad', !v); });
+  const apply = () => { const v = norm(inp.value); if (v) { setPistaColor(k, v); closeColorPop(); } else inp.focus(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') closeColorPop(); });
+  pop.querySelector('#chexOk').onclick = apply;
+  pop.addEventListener('click', e => { const d = e.target.closest('.cdot'); if (d) { setPistaColor(k, d.dataset.col); closeColorPop(); } });
+  const r = btn.getBoundingClientRect(), pw = 232;
+  pop.style.left = Math.min(innerWidth - pw - 10, r.left) + 'px';
+  pop.style.top = Math.min(innerHeight - 170, r.bottom + 6) + 'px';
+  setTimeout(() => document.addEventListener('pointerdown', outsideColorPop, true), 0);
+}
+function outsideColorPop(e) { if (!e.target.closest('#cpop')) closeColorPop(); }
+function closeColorPop() { $('#cpop')?.remove(); document.removeEventListener('pointerdown', outsideColorPop, true); }
 function bindBrush() {
   $('#bopts').addEventListener('click', e => {
     const b = e.target.closest('[data-brush]'); if (b) return setBrush(brush === b.dataset.brush ? null : b.dataset.brush);
@@ -1971,6 +2025,7 @@ function bindUI() {
   $('#addOrla').onclick = () => pickOrla();
   $('#privBtn').onclick = openPrivacy;
   $('#autoBtn').onclick = openAuto;
+  $('#dsg').addEventListener('click', e => { if (e.target.closest('[data-auto]')) { e.stopPropagation(); openAuto(); } });
   $('#shareBtn').onclick = openShare;
   $('#themeBtn').onclick = openSettings;
   $('#helpBtn').onclick = openHelp;
@@ -1980,7 +2035,7 @@ function bindUI() {
     if (e.target.closest('#allBack')) allToList();
     if (e.target.closest('#zIn')) setViewZoom(viewZoom * 1.25);
     if (e.target.closest('#zOut')) setViewZoom(viewZoom / 1.25);
-    if (e.target.closest('#zFit')) setViewZoom(1);
+    if (e.target.closest('#zFit')) { setViewZoom(1); centerRoom(); }
   };
   bindZoom();
   $('#classBtn').onclick = openClasses;
@@ -2036,6 +2091,7 @@ function bindUI() {
   w.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.matches('[data-closedrawer]')) return closeDrawer();
+    if (t.matches('.pcolor')) { e.stopPropagation(); return openColorPop(t); }
     if (t.dataset.set) return setLayout({ [t.dataset.set]: /^\d+$/.test(t.dataset.val) ? +t.dataset.val : t.dataset.val });
     if (t.dataset.step) { const L = arr().layout, v = L[t.dataset.step] + +t.dataset.d; if (v >= 1 && v <= 40) setLayout({ [t.dataset.step]: v }); return; }
     if (t.dataset.addx) return addExtraUI(+t.dataset.addx);
@@ -2044,7 +2100,7 @@ function bindUI() {
     if (t.id === 'unrot') { snapshot(); delete arr().layout.rot; return commit(); }
     if (t.id === 'addPista') { snapshot(); S.settings.customPistas = [...customPistas(), { id: uid(), label: 'Nueva pista', color: '#e58fb6' }]; commit(); renderBrushbar(); setTimeout(() => { const ins = $$('.plabel'); const last = ins[ins.length - 1]; last && (last.focus(), last.select()); }, 30); return; }
     if (t.dataset.delpista) { snapshot(); const id = t.dataset.delpista; S.settings.customPistas = customPistas().filter(c => c.id !== id); for (const c of S.classes) for (const st2 of c.students) if (st2.flags) delete st2.flags[id]; commit(); return; }
-    if (t.id === 'fit') { const L = arr().layout; return setLayout({ groups: Math.max(1, Math.ceil(cls().students.length / L.groupSize)) }); }
+    if (t.id === 'fitSeats') { const L = arr().layout; return setLayout({ groups: Math.max(1, Math.ceil(cls().students.length / L.groupSize)) }); }
     if (t.dataset.accent) { S.settings.accent = t.dataset.accent; save(); render(); renderDrawer(); return; }
     if (t.dataset.size) { S.settings.size = t.dataset.size; save(); render(); renderDrawer(); return; }
     if (t.dataset.tag !== undefined) { snapshot(); const st = stu(curStudent); st[t.dataset.tag] = st[t.dataset.tag] === t.dataset.val ? '' : t.dataset.val; commit(); return; }
