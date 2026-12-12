@@ -1610,6 +1610,7 @@ function renderStudentPanel() {
 function setSideTab(t) {
   const was = sideTab; sideTab = t;
   $$('#sidetabs button').forEach(b => b.classList.toggle('on', b.dataset.stab === t));
+  document.body.classList.toggle('tab-design', t === 'design');
   $('#pDesign').hidden = t !== 'design'; $('#pList').hidden = t !== 'list'; $('#pStudent').hidden = t !== 'student'; $('#pBrush').hidden = t !== 'brush';
   if (t !== 'brush' && brush) setBrush(null);
   unpick();
@@ -1685,7 +1686,8 @@ function designHTML() {
   const a = arr(), L = a.layout, c = cls(), n = c.students.length, total = seatIds(L).length, O = L.orientation || 'vertical';
   const card = (key, v, inner, label) => `<button class="card${L[key] === v ? ' on' : ''}" data-set="${key}" data-val="${v}">${inner}<span>${label}</span></button>`;
   const xdesk = k => `<svg class="mini" viewBox="0 0 60 30"><rect x="${30 - k * 9}" y="9" width="${k * 18}" height="12" rx="3" fill="#ecdfc9"/>${Array.from({ length: k - 1 }, (_, i) => `<path d="M${30 - k * 9 + (i + 1) * 18} 10v10" stroke="#c9b48f" stroke-dasharray="2 2" fill="none"/>`).join('')}</svg>`;
-  return `<div class="dsec"><div class="lbl">Forma</div><div class="cards">
+  return `<div class="dhint"><div><span class="dhi"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L3.6 14a1.5 1.5 0 0 1 2.3-1.9L8 14"/></svg></span><span><b>Arrastra</b> la puerta y la mesa del profe</span></div><div><span class="dhi"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M12 3.5v17M4 12h16"/></svg></span><span><b>Toca una pared</b> para poner o quitar ventanas. Puedes ponerlas en las dos.</span></div></div>
+    <div class="dsec"><div class="lbl">Forma</div><div class="cards">
       ${card('orientation', 'vertical', miniRoom('vertical'), 'Alargada').replace(`data-val="vertical"`, `data-val="vertical"${O === 'vertical' ? '' : ''}`)}${card('orientation', 'square', miniRoom('square'), 'Cuadrada')}${card('orientation', 'horizontal', miniRoom('horizontal'), 'Ancha')}</div></div>
     <div class="dsec"><div class="lbl">Mesas</div><div class="cards">${[[2, 'Parejas'], [4, 'De 4'], [5, 'De 5']].map(([v, l]) => card('groupSize', v, miniGroup(v), l)).join('')}</div></div>
     <div class="dsec"><div class="seg">${[['normal', 'En filas'], ['espiga', 'En espiga']].map(([v, l]) => `<button class="${(L.style || 'normal') === v ? 'on' : ''}" data-set="style" data-val="${v}">${l}</button>`).join('')}</div></div>
@@ -1694,7 +1696,6 @@ function designHTML() {
     ${n && total !== n ? `<button class="linkbtn fitbtn" id="fitSeats">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
-    <p class="tip">Arrastra la puerta y la mesa del profesor. Toca una pared para poner o quitar ventanas.</p>
     <div class="pfoot"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
 }
 

@@ -675,3 +675,11 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .chex input{flex:1;min-width:0;height:32px;padding:0 8px;border-radius:9px;border:1.5px solid var(--line);font:inherit;font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .chex input.bad{border-color:#e0a019}
 .chex .pill{height:32px;padding:0 12px}
+
+/* pestaña Aula: qué se puede arrastrar y tocar */
+.dhint{display:flex;flex-direction:column;gap:8px;margin:2px 0 14px;padding:11px 12px;border-radius:14px;background:#eaf3f8;color:#2c5a73;font-size:12.8px;line-height:1.35}
+.dhint>div{display:flex;gap:9px;align-items:center}
+.dhi{flex:none;width:26px;height:26px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#3f86ad}
+.dhi svg{width:16px;height:16px}
+.tab-design .wallhit{outline:1.5px dashed rgba(106,169,201,.55);outline-offset:-3px}
+.tab-design .door,.tab-design .tdesk{cursor:grab;outline:1.5px dashed rgba(156,127,91,.7);outline-offset:3px}
