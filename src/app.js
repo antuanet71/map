@@ -214,13 +214,16 @@ function shortName(id) {
   return dup && np.last ? `${first} ${np.last.replace(/^(de |del |la |los |las )+/i, '').slice(0, 2)}.` : first;
 }
 
+/* paredes con ventanas: 'a' izquierda, 'b' derecha, 'k' fondo · se guarda como 'a,k' (antes: 'a' | 'b' | 'both' | 'none') */
+function winSet(L) { const w = L.windows || 'none'; return new Set(w === 'both' ? ['a', 'b'] : w === 'none' ? [] : w.split(',').filter(Boolean)); }
+const winStr = set => set.size ? ['a', 'b', 'k'].filter(x => set.has(x)).join(',') : 'none';
 /* posición de una mesa respecto a paredes, ventanas y puerta */
 function spot(L, g) {
   const rows = rowsOf(L), key = String(g);
   let r = rows.findIndex(row => row.includes(key)); if (r < 0) r = 0;
   const row = rows[r] || [], c = row.indexOf(key);
   const nearA = c === 0, nearB = c === row.length - 1, front = r === 0, back = r === rows.length - 1;
-  const win = (L.windows === 'a' && nearA) || (L.windows === 'b' && nearB) || (L.windows === 'both' && (nearA || nearB));
+  const ws = winSet(L), win = (ws.has('a') && nearA) || (ws.has('b') && nearB) || (ws.has('k') && back);
   let door = false;
   if (L.door && L.door !== 'none') {
     const [end, side] = L.door.split('-');
@@ -557,9 +560,8 @@ function bindRoomDecor() {
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
   stage.addEventListener('click', e => {
     const h = e.target.closest('.wallhit'); if (!h) return;
-    const L = arr().layout, has = new Set(L.windows === 'both' ? ['a', 'b'] : L.windows === 'a' || L.windows === 'b' ? [L.windows] : []);
-    const w = h.dataset.wall; has.has(w) ? has.delete(w) : has.add(w);
-    setLayout({ windows: has.size === 2 ? 'both' : has.size ? [...has][0] : 'none' });
+    const has = winSet(arr().layout), w = h.dataset.wall; has.has(w) ? has.delete(w) : has.add(w);
+    setLayout({ windows: winStr(has) });
   });
 }
 function bindExtras() {
@@ -653,7 +655,7 @@ function bindExtras() {
 
 function decorateRoom(room, L) {
   room.querySelectorAll('.win,.wlabel,.door,.wallhit').forEach(x => x.remove());
-  if (sideTab === 'design') ['left', 'right'].forEach(w => { const h = document.createElement('div'); h.className = 'wallhit ' + w; h.dataset.wall = w === 'left' ? 'a' : 'b'; h.title = 'Poner o quitar ventanas'; room.appendChild(h); });
+  if (sideTab === 'design') [['left', 'a'], ['right', 'b'], ['top', 'k']].forEach(([w, k]) => { const h = document.createElement('div'); h.className = 'wallhit ' + w; h.dataset.wall = k; h.title = 'Poner o quitar ventanas'; room.appendChild(h); });
   const H = false;
   const wallA = H ? 'top' : 'left', wallB = H ? 'bottom' : 'right';
   const addWin = side => {
@@ -661,12 +663,14 @@ function decorateRoom(room, L) {
     w.className = `win ${side}${H ? '' : ' v'}`; w.title = 'Ventanas';
     room.appendChild(w);
     const lb = document.createElement('span'); lb.className = 'wlabel'; lb.textContent = 'Ventanas';
-    if (H) { lb.style.left = '50%'; lb.style.transform = 'translateX(-50%)'; lb.style[side] = '-24px'; }
+    if (H || side === 'top' || side === 'bottom') { lb.style.left = '50%'; lb.style.transform = 'translateX(-50%)'; lb.style[side] = '-20px'; w.classList.remove('v'); }
     else { lb.style.top = '50%'; lb.style[side] = '-22px'; lb.style.writingMode = 'vertical-rl'; lb.style.transform = 'translateY(-50%)' + (side === 'left' ? ' rotate(180deg)' : ''); }
     room.appendChild(lb);
   };
-  if (L.windows === 'a' || L.windows === 'both') addWin(wallA);
-  if (L.windows === 'b' || L.windows === 'both') addWin(wallB);
+  const ws = winSet(L);
+  if (ws.has('a')) addWin(wallA);
+  if (ws.has('b')) addWin(wallB);
+  if (ws.has('k')) addWin('top'); // fondo del aula (la pizarra está abajo)
   if (L.door && L.door !== 'none') {
     const [end, side] = L.door.split('-');
     const wall = side === 'a' ? wallA : wallB;
@@ -1719,7 +1723,7 @@ function designHTML() {
   const a = arr(), L = a.layout, c = cls(), n = c.students.length, total = seatIds(L).length, O = L.orientation || 'vertical';
   const card = (key, v, inner, label) => `<button class="card${L[key] === v ? ' on' : ''}" data-set="${key}" data-val="${v}">${inner}<span>${label}</span></button>`;
   const xdesk = k => `<svg class="mini" viewBox="0 0 60 30"><rect x="${30 - k * 9}" y="9" width="${k * 18}" height="12" rx="3" fill="#ecdfc9"/>${Array.from({ length: k - 1 }, (_, i) => `<path d="M${30 - k * 9 + (i + 1) * 18} 10v10" stroke="#c9b48f" stroke-dasharray="2 2" fill="none"/>`).join('')}</svg>`;
-  return `<div class="dhint"><div><span class="dhi"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L3.6 14a1.5 1.5 0 0 1 2.3-1.9L8 14"/></svg></span><span><b>Arrastra</b> la puerta y la mesa del profe</span></div><div><span class="dhi"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M12 3.5v17M4 12h16"/></svg></span><span><b>Toca una pared</b> para poner o quitar ventanas. Puedes ponerlas en las dos.</span></div></div>
+  return `<div class="dhint"><div><span class="dhi"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L3.6 14a1.5 1.5 0 0 1 2.3-1.9L8 14"/></svg></span><span><b>Arrastra</b> la puerta y la mesa del profe</span></div><div><span class="dhi"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M12 3.5v17M4 12h16"/></svg></span><span><b>Toca una pared</b> (a los lados o al fondo) para poner o quitar ventanas.</span></div></div>
     <div class="dsec"><div class="lbl">Forma</div><div class="cards">
       ${card('orientation', 'vertical', miniRoom('vertical'), 'Alargada').replace(`data-val="vertical"`, `data-val="vertical"${O === 'vertical' ? '' : ''}`)}${card('orientation', 'square', miniRoom('square'), 'Cuadrada')}${card('orientation', 'horizontal', miniRoom('horizontal'), 'Ancha')}</div></div>
     <div class="dsec"><div class="lbl">Mesas</div><div class="cards">${[[2, 'Parejas'], [4, 'De 4'], [5, 'De 5']].map(([v, l]) => card('groupSize', v, miniGroup(v), l)).join('')}</div></div>

@@ -583,6 +583,7 @@ aside.side{position:relative}
 
 .wallhit.left{left:0}
 .wallhit.right{right:0}
+.wallhit.top{top:0;bottom:auto;left:8%;right:8%;width:auto;height:22px}
 .zoomctl{display:flex;align-items:center;background:var(--surface);box-shadow:var(--shadow);border-radius:999px;height:34px;padding:0 4px}
 .zoomctl button{height:28px;min-width:28px;border-radius:999px;font-weight:650;font-size:15px;color:var(--muted)}
 .zoomctl #zFit{font-size:12px;min-width:46px}
