@@ -959,12 +959,22 @@ function orphanPhotos() {
 let wiz = null;
 const WSTEPS = ['Tu aula', 'Tus alumnos', 'Colócalos', 'Pistas'];
 function openWizard() {
+  if (tour) endTour();
   snapshot();
   const c = newClass('Mi clase', []);
   S.classes = S.classes.filter(x => !x.demo);
   S.classes.push(c); S.currentClassId = c.id;
-  commit(); setSideTab('design');
-  toast('Primero, cómo es tu aula. Luego, tus alumnos.');
+  c.fresh = true;
+  commit(); setSideTab('list');
+  toast('Primero, tus alumnos. Luego, el aula.');
+}
+// clase recién creada: al llegar los primeros alumnos, pongo las mesas justas y paso al aula
+function freshDone() {
+  const c = cls(); if (!c.fresh || !c.students.length) return;
+  delete c.fresh; fitSeatsToClass(); save();
+  const L = arr().layout;
+  setSideTab('design'); $('#toasts').innerHTML = '';
+  toast(`${c.students.length} alumnos · ${L.groups} mesas de ${L.groupSize}. Ahora, cómo es tu aula.`);
 }
 function openWizardOld(step = 1) {
   if (!wiz) {
@@ -1059,8 +1069,8 @@ function fitSeatsToClass() {
 
 /* ---------------- ayuda: manual breve y recorrido con consejos ---------------- */
 const TOUR = [
-  { sel: '#sidetabs [data-stab="design"]', tab: 'design', t: 'Tu aula', d: 'Elige la forma, las mesas y si van en filas o en espiga. La puerta y la mesa del profesor se arrastran; toca una pared para poner ventanas.' },
-  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla de Educamos, de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo.' },
+  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla de Educamos, de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo, y pongo las mesas que hacen falta.' },
+  { sel: '#sidetabs [data-stab="design"]', tab: 'design', t: 'Tu aula', d: 'Elige la forma, cuántas mesas por fila y si van en filas o en espiga. La puerta y la mesa del profesor se arrastran; toca una pared para poner ventanas.' },
   { sel: '#stage .seat.filled', t: 'Clic y clic', d: 'Toca a un alumno y después su nuevo sitio. Si está ocupado, se cambian. También puedes arrastrarlo.' },
   { sel: '#stage .seat.filled', t: 'Doble clic: su ficha', d: 'Nombre, pistas, con quién mejor no sentarlo y dónde se ha sentado antes.' },
   { sel: '#autoBtn', tab: 'list', t: 'Colocar ✨', d: 'Propongo una colocación que reparte apoyos, separa a quien no funciona junto y no repite sitios ni compañeros.' },
@@ -1105,8 +1115,8 @@ function placeTip() {
 function openHelp() {
   const item = (ic, t, d) => `<div class="hitem"><span class="hic">${ICON[ic] || ''}</span><div><b>${t}</b><p>${d}</p></div></div>`;
   modal(`<h3>Cómo funciona</h3><div class="help-list">
-    ${item('layout', '1 · Aula', 'Forma (alargada, cuadrada o ancha), mesas de 2, 4 o 5, en filas o en espiga. Añade mesas individuales, dobles o triples y arrástralas donde quieras. Arrastra la puerta y la mesa del profesor; toca una pared para las ventanas.')}
-    ${item('camera', '2 · Alumnos', 'Sube la orla PDF de Educamos, una carpeta de fotos («Lucía García.jpg») o escribe la lista. Revisa los nombres antes de añadirlos.')}
+    ${item('camera', '1 · Alumnos', 'Sube la orla PDF de Educamos, una carpeta de fotos («Lucía García.jpg») o escribe la lista. Pongo las mesas justas para todos.')}
+    ${item('layout', '2 · Aula', 'Forma (alargada, cuadrada o ancha), mesas de 2, 4 o 5, en filas o en espiga. Añade mesas individuales, dobles o triples y arrástralas donde quieras. Arrastra la puerta y la mesa del profesor; toca una pared para las ventanas.')}
     ${item('seat', 'Colocar', 'Un clic en el alumno y otro en su sitio. Doble clic abre su ficha. ✨ Colocar propone una distribución. «Todos a la lista» levanta a toda la clase.')}
     ${item('brush', '3 · Pistas', 'Elige una pista y toca a los alumnos. En «Editar» cambias nombres y colores o creas pistas nuevas. El ojo las oculta antes de proyectar.')}
     ${item('rotR', 'Mesas', 'Arrastra una mesa entre otras y la fila se abre. Gírala con el asa de su esquina (doble clic la endereza). Quítala con la ×.')}
@@ -1235,6 +1245,7 @@ async function importOrla(file) {
       if (c.name === 'Mi clase') { c.name = suggested; save(); render(); }
       fitSeatsToClass(); setSideTab('list');
       toast(`${added} alumnos añadidos con su foto${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}. ¡Ya puedes colocarlos!`);
+      freshDone();
     };
   });
 }
@@ -1275,6 +1286,7 @@ function openAddStudents() {
       add.forEach(n => c.students.push(newStudent(n)));
       closeModal(); commit();
       toast(`${add.length} alumno${add.length === 1 ? '' : 's'} añadido${add.length === 1 ? '' : 's'}${add.length < names.length ? ` · ${names.length - add.length} ya estaban` : ''}`);
+      freshDone();
     };
   });
 }
@@ -1476,6 +1488,7 @@ function openImport() {
       if (c.students.length > seatIds(L).length) L.groups = Math.ceil((c.students.length - (seatIds(L).length - L.groups * L.groupSize)) / L.groupSize);
       closeModal(); commit();
       toast(`${n} alumnos añadidos con su foto. ¡Ya puedes colocarlos!`);
+      freshDone();
       if (wiz) { fitSeatsToClass(); wiz.step = 3; drawWizard(); }
     };
   });
@@ -1594,7 +1607,7 @@ function designHTML() {
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
     <p class="tip">Arrastra la puerta y la mesa del profesor. Toca una pared para poner o quitar ventanas.</p>
-    <div class="pfoot"><span class="spacer"></span><button class="pill primary" data-stab="list">Alumnos →</button></div>`;
+    <div class="pfoot"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span><button class="pill primary" data-stab="brush">Pistas →</button></div>`;
 }
 
 function openSettings() {
