@@ -649,3 +649,14 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .privlist{display:flex;flex-direction:column;gap:8px;margin:12px 0 18px;font-size:14.5px}
 .privlist div{padding:9px 12px;border-radius:10px;background:var(--bg,#f6f3ee)}
 @media print{.privpill{display:none!important}}
+
+/* muestra de otras plataformas */
+.howto.subtle{color:var(--muted);font-weight:500;margin-top:14px}
+.ssteps{display:flex;flex-direction:column;gap:12px;margin:4px 0 14px}
+.sstep{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}
+.sstep>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding-top:4px}
+.sstep>div>span{font-size:13px;color:var(--muted)}
+.sstep .pill svg{width:15px;height:15px}
+.sdone{font-size:13px;color:#23704a}
+.spre{margin:4px 0 0;padding:8px 10px;border-radius:10px;background:var(--bg,#f6f3ee);font-size:12px;max-height:120px;overflow:auto;white-space:pre-wrap}
+.ssub{font-size:12px!important}

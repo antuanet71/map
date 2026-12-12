@@ -682,7 +682,7 @@ function renderList() {
   let h = '';
   if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
-    <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button></div>`;
+    <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button><button class="howto subtle" data-sample>¿Usas otra plataforma? Ayúdame a añadirla</button></div>`;
   else {
     if (free.length) h += `<div class="sec">Por colocar · ${free.length}</div><div class="tiles">` + free.map(item).join('') + '</div>';
     else if (!q) h += `<div class="sec">Por colocar</div><div class="emptylist">¡Todos tienen sitio! 🎉</div>`;
@@ -1136,6 +1136,66 @@ function openPrivacy() {
     <div class="privlist"><div>✓ Ni nombres ni fotos se envían a ningún sitio.</div><div>✓ La orla se lee aquí mismo, en tu navegador.</div><div>✓ La app tiene bloqueada cualquier conexión a internet.</div><div>✓ Todo se guarda solo en este ordenador.</div></div>
     <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`);
 }
+/* ---------------- muestra anónima de otras plataformas ---------------- */
+const SAMPLE_EMAIL = 'map@acercate.pro';
+const KEEP_WORDS = new Set(('clase materia curso escolar grupo grupos alumno alumna alumnos alumnado orla nombre nombres apellido apellidos tutor tutora fecha página pág de del la las el los y e en evaluación centro colegio instituto unidad nivel etapa eso bachillerato bach primaria infantil fp asignatura área profesor profesora docente listado lista fotos foto fotografías fotografía cuadrante seguimiento académico año primero segundo tercero cuarto quinto sexto 1º 2º 3º 4º 5º 6º informe trimestre').split(' '));
+function anonText(t) {
+  return t.replace(/[\p{L}\p{N}º]+/gu, w => KEEP_WORDS.has(w.toLowerCase()) ? w : w.replace(/\p{Lu}/gu, 'A').replace(/\p{Ll}/gu, 'a').replace(/\p{N}/gu, '9').replace(/[^Aa9]/g, 'a'));
+}
+async function makeFingerprint(file, platform) {
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  let data, err = '';
+  try { data = await parseOrlaPDF(u8, { trace: true }); } catch (e) { err = String(e && e.message || e); }
+  return {
+    tipo: 'huella anónima de orla · Mapa de aula',
+    nota: 'Sin fotos ni nombres: las letras se cambian por A/a y los números por 9. Solo quedan medidas, tipos de letra y palabras de cabecera.',
+    plataforma: platform || '', bytes: u8.length, error: err,
+    info: data?.info || null,
+    leidoComoEducamos: data ? { alumnos: data.students.length, cabecera: data.header.slice(0, 12).map(anonText) } : null,
+    paginas: (data?.trace || []).slice(0, 3).map(pg => ({ ...pg, text: pg.text.slice(0, 400).map(r => ({ ...r, s: anonText(r.s) })) })),
+    totalPaginas: data?.trace?.length || 0
+  };
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function openSample() {
+  const step = (n, t, extra = '') => `<div class="sstep"><span class="gnum">${n}</span><div><b>${t}</b>${extra}</div></div>`;
+  modal(`<h3>¿Usas otra plataforma?</h3><p>Ayúdame a que la app lea la orla de tu plataforma (Séneca, Moodle, Alexia…).</p>
+    <div class="fields"><input class="txt" id="splat" placeholder="¿Qué plataforma usas?" autofocus></div>
+    <div class="ssteps">
+      ${step(1, 'Descarga de tu plataforma el PDF con las fotos de tus alumnos')}
+      ${step(2, 'Crea la huella anónima', `<span>Un archivo sin fotos ni nombres, hecho aquí mismo.</span><button class="pill" id="sMake">${ICON.file || ''}Elegir el PDF y crear la huella</button><div id="sOut"></div>`)}
+      ${step(3, 'Haz capturas de los menús hasta llegar a la orla')}
+      ${step(4, 'Envíame la huella y las capturas', SAMPLE_EMAIL ? `<button class="pill" id="sMail">Escribir el correo</button>` : '')}
+    </div>
+    <div class="gwarn"><span class="gnum">!</span><div>Nunca envíes la orla original: lleva <b>fotos y nombres de menores</b>. Solo la huella.</div></div>
+    <div class="mactions"><span class="gpriv">${ICON.lock || ''}La orla no sale de tu ordenador</span><span class="spacer"></span><button class="pill primary" data-close>Cerrar</button></div>`, card => {
+    card.classList.add('wide');
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf';
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.value = ''; if (!f) return;
+      const out = card.querySelector('#sOut'); out.textContent = 'Creando la huella…';
+      const fp = await makeFingerprint(f, card.querySelector('#splat').value.trim());
+      const name = 'huella-orla' + (fp.plataforma ? '-' + fp.plataforma.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '') + '.json';
+      downloadBlob(new Blob([JSON.stringify(fp, null, 1)], { type: 'application/json' }), name);
+      const pg = fp.paginas[0];
+      const lines = [];
+      if (pg) for (const r of [...pg.text].filter(r => !r.rot).sort((a, b) => b.y - a.y || a.x - b.x)) { const l = lines.find(l => Math.abs(l.y - r.y) < 2.5); if (l) l.s += r.s; else lines.push({ y: r.y, s: r.s }); }
+      const sample = lines.slice(0, 7).map(l => l.s.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+      out.innerHTML = `<div class="sdone">✓ Guardada en Descargas: <b>${esc(name)}</b> · ${fp.totalPaginas} pág. · ${fp.paginas.reduce((n, p) => n + p.images.length, 0)} imágenes</div>${sample ? `<pre class="spre">${esc(sample)}</pre><span class="ssub">Así se ve el texto en la huella: sin nombres.</span>` : ''}`;
+    };
+    card.querySelector('#sMake').onclick = () => inp.click();
+    const mail = card.querySelector('#sMail');
+    if (mail) mail.onclick = () => {
+      const plat = card.querySelector('#splat').value.trim() || 'mi plataforma';
+      const body = `Hola:\n\nUso ${plat} y me gustaría importar su orla en Mapa de aula.\n\nAdjunto:\n- La huella anónima (archivo huella-orla….json, sin fotos ni nombres).\n- Capturas de los menús para llegar a la orla.\n\nPasos en ${plat}:\n1. \n2. \n3. \n\nGracias.`;
+      location.href = `mailto:${SAMPLE_EMAIL}?subject=${encodeURIComponent('Orla de muestra: ' + plat)}&body=${encodeURIComponent(body)}`;
+    };
+  });
+}
+
 /* ---------------- orla de Educamos ---------------- */
 function openOrlaGuide() {
   const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
@@ -1145,9 +1205,10 @@ function openOrlaGuide() {
       <div class="gcol">${step(2, 'Listados · Listado · Orlas de fotografías · PDF')}${step(3, 'Elige clase y materia')}<img class="gshot" alt="" src="__IMG_edu2__">
         <div class="gwarn"><span class="gnum">!</span><div><b>¿Optativa?</b> Marca <b>Clases vinculadas</b> y saldrán juntos los alumnos de varias clases.</div></div></div>
     </div>
-    <div class="mactions"><span class="gpriv">${ICON.lock || ''}El PDF no sale de tu ordenador</span><span class="spacer"></span><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="gUp">Subir la orla</button></div>`, card => {
+    <div class="mactions"><span class="gpriv">${ICON.lock || ''}El PDF no sale de tu ordenador</span><span class="spacer"></span><button class="pill ghost" id="gOther">¿Otra plataforma?</button><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="gUp">Subir la orla</button></div>`, card => {
     card.classList.add('guidecard');
     card.querySelector('#gUp').onclick = () => { closeModal(); pickOrla(); };
+    card.querySelector('#gOther').onclick = openSample;
   });
 }
 function pickOrla() { $('#pdfInput').click(); }
@@ -1924,7 +1985,7 @@ function bindUI() {
   bindZoom();
   $('#classBtn').onclick = openClasses;
   $('#addStuBtn').onclick = openAddStudents;
-  $('#list').addEventListener('click', e => { if (e.target.closest('[data-guide]')) { e.stopPropagation(); return openOrlaGuide(); } const b = e.target.closest('[data-add]'); if (!b) return; e.stopPropagation(); ({ orla: pickOrla, photos: pickPhotoFolder, list: openAddStudents })[b.dataset.add](); });
+  $('#list').addEventListener('click', e => { if (e.target.closest('[data-guide]')) { e.stopPropagation(); return openOrlaGuide(); } if (e.target.closest('[data-sample]')) { e.stopPropagation(); return openSample(); } const b = e.target.closest('[data-add]'); if (!b) return; e.stopPropagation(); ({ orla: pickOrla, photos: pickPhotoFolder, list: openAddStudents })[b.dataset.add](); });
   $('#q').oninput = e => { query = e.target.value; renderList(); paintHues($('#list')); };
 
   $('#pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importOrla(f); };

@@ -15,7 +15,7 @@ async function inflatePDF(bytes) {
 }
 function bytesToBin(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; }
 
-async function parseOrlaPDF(u8) {
+async function parseOrlaPDF(u8, opts = {}) {
   const bin = bytesToBin(u8);
   if (!bin.startsWith('%PDF')) throw new Error('No es un PDF');
   // objetos
@@ -61,7 +61,7 @@ async function parseOrlaPDF(u8) {
   const hexToStr = h => { let s = ''; for (let i = 0; i + 3 < h.length + 0; i += 4) s += String.fromCharCode(parseInt(h.substr(i, 4), 16)); if (h.length === 2) s = String.fromCharCode(parseInt(h, 16)); return s; };
   async function loadFont(id) {
     if (fontCache.has(id)) return fontCache.get(id);
-    const d = dictOf(id), tu = ref(d, 'ToUnicode'), f = { map: new Map(), bytes: /Identity-H|Type0/.test(d) ? 2 : 1 };
+    const d = dictOf(id), tu = ref(d, 'ToUnicode'), f = { map: new Map(), bytes: /Identity-H|Type0/.test(d) ? 2 : 1, base: (/\/BaseFont\s*\/([^\s/<>\[\]]+)/.exec(d) || [])[1] || '', sub: (/\/Subtype\s*\/(\w+)/.exec(d) || [])[1] || '', enc: (/\/Encoding\s*\/([\w-]+)/.exec(d) || [])[1] || '', tu: !!tu };
     if (tu) {
       const cm = await stream(tu);
       const cs = /begincodespacerange\s*<([0-9a-fA-F]+)>/.exec(cm); if (cs) f.bytes = cs[1].length / 2;
@@ -104,7 +104,7 @@ async function parseOrlaPDF(u8) {
 
     // intérprete de contenido (solo lo necesario)
     const runs = [], imgs = [];
-    let ctm = [1, 0, 0, 1, 0, 0], clip = null, clipId = 0, lastRect = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
+    let fsize = 0, ctm = [1, 0, 0, 1, 0, 0], clip = null, clipId = 0, lastRect = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
     const stack = [];
     const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
     const pt = (x, y, M) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
@@ -149,7 +149,7 @@ async function parseOrlaPDF(u8) {
           case 're': { const [x0, y0, w, h] = a.slice(-4); const p1 = pt(x0, y0, ctm), p2 = pt(x0 + w, y0 + h, ctm); lastRect = { x0: Math.min(p1[0], p2[0]), y0: Math.min(p1[1], p2[1]), x1: Math.max(p1[0], p2[0]), y1: Math.max(p1[1], p2[1]) }; break; }
           case 'W': case 'W*': if (lastRect) { clip = lastRect; clipId = ++clipCounter; } break;
           case 'BT': tm = tlm = [1, 0, 0, 1, 0, 0]; break;
-          case 'Tf': font = fontObjs[a[a.length - 2]?.n] || null; break;
+          case 'Tf': font = fontObjs[a[a.length - 2]?.n] || null; fsize = a[a.length - 1]; break;
           case 'TL': lead = a[0]; break;
           case 'Td': tlm = mul([1, 0, 0, 1, a[0], a[1]], tlm); tm = tlm; break;
           case 'TD': lead = -a[1]; tlm = mul([1, 0, 0, 1, a[0], a[1]], tlm); tm = tlm; break;
@@ -162,7 +162,7 @@ async function parseOrlaPDF(u8) {
             if (last && last.a) for (const el of last.a) { if (el && el.s !== undefined) s += decode(font, el.s); else if (typeof el === 'number' && el < -250) s += ' '; }
             else if (last && last.s !== undefined) s = decode(font, last.s);
             const M = mul(tm, ctm), [x, y] = [M[4], M[5]];
-            if (s) runs.push({ s, x, y, clip, clipId, rot: Math.abs(M[1]) > Math.abs(M[0]) });
+            if (s) runs.push({ s, x, y, clip, clipId, rot: Math.abs(M[1]) > Math.abs(M[0]), font: font ? font.base : '', size: +(fsize * Math.hypot(M[0], M[1])).toFixed(2) });
             break;
           }
           case 'Do': {
@@ -178,6 +178,16 @@ async function parseOrlaPDF(u8) {
       if (arrStack) arrStack.push(v); else operands.push(v);
     }
 
+    if (opts.trace) {
+      const mb = /\/MediaBox\s*\[([^\]]*)\]/.exec(pd) || /\/MediaBox\s*\[([^\]]*)\]/.exec(dictOf(ref(pd, 'Parent') || 0)) || [];
+      const r2 = v => Math.round(v * 10) / 10;
+      (result.trace = result.trace || []).push({
+        mediaBox: (mb[1] || '').trim().split(/\s+/).map(Number),
+        fonts: Object.values(fontObjs).map(f => ({ base: f.base, sub: f.sub, enc: f.enc, toUnicode: f.tu, bytes: f.bytes })),
+        images: imgs.map(im => ({ x0: r2(im.x0), y0: r2(im.y0), x1: r2(im.x1), y1: r2(im.y1), w: num(im.d, 'Width'), h: num(im.d, 'Height'), filter: (/\/Filter\s*\/?\[?\s*\/(\w+)/.exec(im.d) || [])[1] || '', smask: /\/SMask/.test(im.d), bpc: num(im.d, 'BitsPerComponent') })),
+        text: runs.map(r => ({ s: r.s, x: r2(r.x), y: r2(r.y), font: r.font, size: r.size, rot: r.rot, clip: r.clip ? [r2(r.clip.x0), r2(r.clip.y0), r2(r.clip.x1), r2(r.clip.y1)] : null }))
+      });
+    }
     // agrupa el texto por recorte (cada bloque de nombre tiene el suyo) y lo ordena por líneas
     const blocks = new Map();
     for (const r of runs) { if (r.rot) continue; const k = r.clipId || ('y' + Math.round(r.y)); if (!blocks.has(k)) blocks.set(k, { clip: r.clip, runs: [] }); blocks.get(k).runs.push(r); }
@@ -219,6 +229,10 @@ async function parseOrlaPDF(u8) {
   }
   const hv = key => { for (const l of result.header) { const x = new RegExp('^\\s*' + key + '\\s*:\\s*(.+)$', 'i').exec(l); if (x) return x[1].trim(); } return ''; };
   result.clase = hv('Clase'); result.materia = hv('Materia'); result.curso = hv('Curso escolar') || hv('Curso');
+  if (opts.trace) {
+    result.info = { version: bin.slice(5, 8), pages: pages.length, objects: objs.size };
+    for (const k of ['Producer', 'Creator']) { const x = new RegExp('/' + k + '\\s*\\(([^)]{0,80})').exec(bin); if (x) result.info[k.toLowerCase()] = x[1]; }
+  }
   result.students.sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9));
   return result;
 }
