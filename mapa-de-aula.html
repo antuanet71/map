@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iibhnS5bNjBnNanxbhiIGvbP05G8xFCZEJlxrPp+HJU='; style-src 'sha256-r5C+hocyWyd856/I9etMVKH7cYK4d+5jFbjTBJz7Q84='; img-src blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xnmkWFxH6lgmTRlKlefsSqXK9FNaWuMtjgmocFVKxEw='; style-src 'sha256-QYFm+Qe/hwLkZLvZwkYkXLa5w/mJuMDBbI/ayXgk8e8='; img-src blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -643,6 +643,21 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .gpriv{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
 .gpriv svg{width:14px;height:14px}
 .gstep.g4{margin-top:14px}
+
+/* privacidad siempre visible */
+.privpill{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;margin-right:6px;border-radius:999px;border:0;background:#e6f4ea;color:#23704a;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.privpill:hover{background:#d6eedf}
+.privpill svg{width:15px;height:15px}
+.privnote{display:flex;gap:10px;align-items:center;padding:11px 13px;margin-top:6px;border-radius:14px;background:#e6f4ea;color:#1f5f3f}
+.privnote svg{width:22px;height:22px;flex:none}
+.privnote b{display:block;font-size:13.5px}
+.privnote span{display:block;font-size:12.5px;opacity:.85;margin-top:1px}
+.privhero{display:grid;place-items:center;width:64px;height:64px;margin:4px auto 10px;border-radius:50%;background:#e6f4ea;color:#23704a}
+.privhero svg{width:30px;height:30px}
+.mcard h3.center{text-align:center}
+.privlist{display:flex;flex-direction:column;gap:8px;margin:12px 0 18px;font-size:14.5px}
+.privlist div{padding:9px 12px;border-radius:10px;background:var(--bg,#f6f3ee)}
+@media print{.privpill{display:none!important}}
 </style>
 </head>
 <body>
@@ -652,6 +667,7 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
   <button id="classBtn" class="pill classbtn" title="Cambiar de clase"><span id="className"></span><span data-icon="chev"></span></button>
   <nav id="arrTabs" class="tabs" aria-label="Distribuciones"></nav>
   <div class="spacer"></div>
+  <button id="privBtn" class="privpill" title="Privacidad"><span data-icon="lock"></span><span>Nada sale de tu ordenador</span></button>
   <button id="undoBtn" class="iconbtn" title="Deshacer (Ctrl+Z)" data-icon="undo" disabled></button>
   <button id="shareBtn" class="pill" title="Compartir con otro profe"><span data-icon="share"></span><span>Compartir</span></button>
   <button id="helpBtn" class="iconbtn" title="Ayuda" data-icon="help"></button>
@@ -1671,7 +1687,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
+  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button></div>`;
   else {
@@ -2122,6 +2138,11 @@ function openHelp() {
   });
 }
 
+function openPrivacy() {
+  modal(`<div class="privhero">${ICON.lock}</div><h3 class="center">Nada sale de tu ordenador</h3>
+    <div class="privlist"><div>✓ Ni nombres ni fotos se envían a ningún sitio.</div><div>✓ La orla se lee aquí mismo, en tu navegador.</div><div>✓ La app tiene bloqueada cualquier conexión a internet.</div><div>✓ Todo se guarda solo en este ordenador.</div></div>
+    <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`);
+}
 /* ---------------- orla de Educamos ---------------- */
 function openOrlaGuide() {
   const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
@@ -2894,6 +2915,7 @@ function bindUI() {
   $('#undoBtn').onclick = undo;
   $('#addPhotos').onclick = () => photoState === 'needs-permission' ? reconnectPhotos() : (photos.size ? openPhotosModal() : pickPhotoFolder());
   $('#addOrla').onclick = () => pickOrla();
+  $('#privBtn').onclick = openPrivacy;
   $('#autoBtn').onclick = openAuto;
   $('#shareBtn').onclick = openShare;
   $('#themeBtn').onclick = openSettings;
@@ -3073,7 +3095,7 @@ async function boot() {
   bindUI();
   await loadOrlaPhotos();
   render();
-  if (cls().demo && !S.settings.tourDone) setTimeout(startTour, 700);
+  if (cls().demo && !S.settings.tourDone) setTimeout(() => { if (cls().demo && !S.settings.tourDone && !tour) startTour(); }, 700);
   try {
     const h = await DB.get('photoDir');
     if (h) {

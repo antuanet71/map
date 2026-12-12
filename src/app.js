@@ -680,7 +680,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
+  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button></div>`;
   else {
@@ -1131,6 +1131,11 @@ function openHelp() {
   });
 }
 
+function openPrivacy() {
+  modal(`<div class="privhero">${ICON.lock}</div><h3 class="center">Nada sale de tu ordenador</h3>
+    <div class="privlist"><div>✓ Ni nombres ni fotos se envían a ningún sitio.</div><div>✓ La orla se lee aquí mismo, en tu navegador.</div><div>✓ La app tiene bloqueada cualquier conexión a internet.</div><div>✓ Todo se guarda solo en este ordenador.</div></div>
+    <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`);
+}
 /* ---------------- orla de Educamos ---------------- */
 function openOrlaGuide() {
   const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
@@ -1903,6 +1908,7 @@ function bindUI() {
   $('#undoBtn').onclick = undo;
   $('#addPhotos').onclick = () => photoState === 'needs-permission' ? reconnectPhotos() : (photos.size ? openPhotosModal() : pickPhotoFolder());
   $('#addOrla').onclick = () => pickOrla();
+  $('#privBtn').onclick = openPrivacy;
   $('#autoBtn').onclick = openAuto;
   $('#shareBtn').onclick = openShare;
   $('#themeBtn').onclick = openSettings;
@@ -2082,7 +2088,7 @@ async function boot() {
   bindUI();
   await loadOrlaPhotos();
   render();
-  if (cls().demo && !S.settings.tourDone) setTimeout(startTour, 700);
+  if (cls().demo && !S.settings.tourDone) setTimeout(() => { if (cls().demo && !S.settings.tourDone && !tour) startTour(); }, 700);
   try {
     const h = await DB.get('photoDir');
     if (h) {

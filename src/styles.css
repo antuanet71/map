@@ -634,3 +634,18 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .gpriv{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
 .gpriv svg{width:14px;height:14px}
 .gstep.g4{margin-top:14px}
+
+/* privacidad siempre visible */
+.privpill{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;margin-right:6px;border-radius:999px;border:0;background:#e6f4ea;color:#23704a;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.privpill:hover{background:#d6eedf}
+.privpill svg{width:15px;height:15px}
+.privnote{display:flex;gap:10px;align-items:center;padding:11px 13px;margin-top:6px;border-radius:14px;background:#e6f4ea;color:#1f5f3f}
+.privnote svg{width:22px;height:22px;flex:none}
+.privnote b{display:block;font-size:13.5px}
+.privnote span{display:block;font-size:12.5px;opacity:.85;margin-top:1px}
+.privhero{display:grid;place-items:center;width:64px;height:64px;margin:4px auto 10px;border-radius:50%;background:#e6f4ea;color:#23704a}
+.privhero svg{width:30px;height:30px}
+.mcard h3.center{text-align:center}
+.privlist{display:flex;flex-direction:column;gap:8px;margin:12px 0 18px;font-size:14.5px}
+.privlist div{padding:9px 12px;border-radius:10px;background:var(--bg,#f6f3ee)}
+@media print{.privpill{display:none!important}}
