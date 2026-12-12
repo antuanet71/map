@@ -127,8 +127,9 @@ function newClass(name, names = []) {
 }
 function newStudent(name) { return { id: uid(), name: name.trim(), learn: '', coexist: '', distrae: false, notes: '' }; }
 
+const DEMO_NAMES = ['Lucía García', 'Hugo Martínez', 'Martina López', 'Mateo Sánchez', 'Sofía Pérez', 'Leo Gómez', 'Valeria Fernández', 'Daniel Ruiz', 'Paula Díaz', 'Álvaro Moreno', 'Julia Álvarez', 'Manuel Romero', 'Emma Navarro', 'Pablo Torres', 'Carla Domínguez', 'Adrián Vázquez', 'Alba Ramos', 'Diego Gil', 'Noa Serrano', 'Marcos Blanco', 'Irene Molina', 'Bruno Castro', 'Lola Ortega', 'Iker Rubio'];
 function demoState() {
-  const names = ['Lucía García', 'Hugo Martínez', 'Martina López', 'Mateo Sánchez', 'Sofía Pérez', 'Leo Gómez', 'Valeria Fernández', 'Daniel Ruiz', 'Paula Díaz', 'Álvaro Moreno', 'Julia Álvarez', 'Manuel Romero', 'Emma Navarro', 'Pablo Torres', 'Carla Domínguez', 'Adrián Vázquez', 'Alba Ramos', 'Diego Gil', 'Noa Serrano', 'Marcos Blanco', 'Irene Molina', 'Bruno Castro', 'Lola Ortega', 'Iker Rubio'];
+  const names = DEMO_NAMES;
   const c = newClass('Clase de ejemplo', names);
   c.demo = true;
   const st = c.students;
@@ -290,7 +291,9 @@ function avatarHTML(s, extraDots = true) {
   const cr = p && s.crop ? ` data-crop="${s.crop.z},${s.crop.x},${s.crop.y}"` : '';
   return `<span class="avatar" data-hue="${hueOf(s.name)}"${cr}>${p ? `<span class="ph"><img src="${p.url}" alt="" draggable="false"></span>` : esc(initials(s.name))}<span class="dots">${dots}</span></span>`;
 }
-function photoFor(s) { return photos.get(nameKey(s.name)) || (s.photo && photos.get(photoKey(s.photo))); }
+function photoFor(s) { return photos.get(nameKey(s.name)) || (s.photo && photos.get(photoKey(s.photo))) || demoToon(s); }
+// en la clase de ejemplo, cada alumno lleva su retrato ilustrado
+function demoToon(s) { const c = cls(); if (!c || !c.demo) return null; const i = DEMO_NAMES.indexOf(s.name); return i < 0 ? null : toonPhoto(i); }
 function paintHues(root) {
   $$('[data-hue]', root).forEach(el => {
     el.style.setProperty('--h', el.dataset.hue);
@@ -2001,11 +2004,12 @@ async function renderPlanImage(opts) {
   const z = S.settings.zoom || 1;
   for (const seat of room.querySelectorAll('.seat')) {
     const av = seat.querySelector('.avatar'); const b = box(av); const cx = b.x + b.w / 2, cy = b.y + b.h / 2, rad = b.w / 2;
-    if (seat.classList.contains('empty')) { ctx.beginPath(); ctx.arc(cx, cy, rad - 1, 0, Math.PI * 2); ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = '#ddd2c0'; ctx.stroke(); ctx.setLineDash([]); continue; }
+    const avPath = (r) => { ctx.beginPath(); if (S.settings.shape === 'circle') ctx.arc(cx, cy, r, 0, Math.PI * 2); else ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.56); };
+    if (seat.classList.contains('empty')) { avPath(rad - 1); ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = '#ddd2c0'; ctx.stroke(); ctx.setLineDash([]); continue; }
     const st = stu(seat.dataset.sid); if (!st) continue;
-    ctx.beginPath(); ctx.arc(cx, cy, rad + 3, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    avPath(rad + 3); ctx.fillStyle = '#fff'; ctx.fill();
     const img = av.querySelector('img');
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.clip();
+    ctx.save(); avPath(rad); ctx.clip();
     if (img && opts.photos) {
       const iw = img.naturalWidth, ih = img.naturalHeight, sw = iw / z, sh = ih / z;
       ctx.drawImage(img, (iw - sw) * 0.5, (ih - sh) * 0.28, sw, sh, b.x, b.y, b.w, b.h);
