@@ -2,12 +2,13 @@
    Lector mínimo de PDF hecho a mano: todo ocurre en este navegador, el PDF no sale nunca del ordenador.
    Saca las fotos (JPEG incrustados), el texto que hay justo debajo de cada foto ("1.Apellidos, Nombre (GRUPO)")
    y la cabecera (Clase, Materia, Curso). */
+const MAX_PDF = 60 * 1024 * 1024, MAX_INFLATE = 40 * 1024 * 1024; // límites ante PDFs malformados o «bombas» de compresión
 async function inflatePDF(bytes) {
   const tryWith = async fmt => {
     const ds = new DecompressionStream(fmt);
     const w = ds.writable.getWriter(); w.write(bytes).catch(() => { }); w.close().catch(() => { });
     const r = ds.readable.getReader(), parts = []; let n = 0;
-    try { for (; ;) { const { done, value } = await r.read(); if (done) break; parts.push(value); n += value.length; } }
+    try { for (; ;) { const { done, value } = await r.read(); if (done) break; parts.push(value); n += value.length; if (n > MAX_INFLATE) { r.cancel().catch(() => { }); throw new Error('PDF demasiado grande'); } } }
     catch (e) { if (!n) throw e; } // datos con basura al final: nos quedamos con lo leído
     const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
   };
@@ -16,6 +17,7 @@ async function inflatePDF(bytes) {
 function bytesToBin(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; }
 
 async function parseOrlaPDF(u8, opts = {}) {
+  if (u8.length > MAX_PDF) throw new Error('PDF demasiado grande');
   const bin = bytesToBin(u8);
   if (!bin.startsWith('%PDF')) throw new Error('No es un PDF');
   // objetos

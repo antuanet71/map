@@ -36,6 +36,7 @@ const ICON = {
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   brush: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="6" rx="2"/><path d="M18 7h3v5h-9v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/></svg>',
   image: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5.5-5.5 4 4 2.5-2.5L21 19"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>',
   share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.5M8.2 13.2l7.6 4.5"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   door: '<svg viewBox="0 0 40 40"><path d="M2 2v36" stroke-width="3"/><path d="M2 38A36 36 0 0 0 38 2" stroke-dasharray="3 3" opacity=".6"/><path d="M2 38L38 2" opacity=".0"/></svg>',
@@ -366,7 +367,7 @@ function render() {
   // banner
   const banner = $('#banner');
   if (c.demo) {
-    banner.innerHTML = `Esta es una clase de ejemplo: toca, arrastra y prueba. <button class="pill" id="tourBtn">Ver recorrido</button><button class="pill primary" id="startMine">Crear mi clase</button>`;
+    banner.innerHTML = `Esta es una clase de ejemplo: toca, arrastra y prueba. <button class="pill" id="tourBtn">Ver recorrido</button>${isLocalFile() ? '' : '<button class="pill" id="dlBtn">Descargar la app</button>'}<button class="pill primary" id="startMine">Crear mi clase</button>`;
   } else if (photoState === 'needs-permission') {
     banner.innerHTML = `Tus fotos están guardadas en «${esc(photoDir.name)}». <button class="pill primary" id="reconnect">Mostrar fotos</button>`;
   } else banner.innerHTML = '';
@@ -1081,7 +1082,7 @@ function fitSeatsToClass() {
 
 /* ---------------- ayuda: manual breve y recorrido con consejos ---------------- */
 const TOUR = [
-  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla de Educamos, de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo, y pongo las mesas que hacen falta.' },
+  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla de Educamos, de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo, y pongo las mesas que hacen falta. Al crear tu clase te enseño cómo descargar la orla.' },
   { sel: '#sidetabs [data-stab="design"]', tab: 'design', t: 'Tu aula', d: 'Elige la forma, cuántas mesas por fila y si van en filas o en espiga. La puerta y la mesa del profesor se arrastran; toca una pared para poner ventanas.' },
   { sel: '#stage .seat.filled', t: 'Clic y clic', d: 'Toca a un alumno y después su nuevo sitio. Si está ocupado, se cambian. También puedes arrastrarlo.' },
   { sel: '#stage .seat.filled', t: 'Doble clic: su ficha', d: 'Nombre, pistas, con quién mejor no sentarlo y dónde se ha sentado antes.' },
@@ -1091,7 +1092,8 @@ const TOUR = [
   { sel: '.zoomctl', t: 'Zoom', d: 'Con la rueda del ratón te acercas al aula. Pulsa el porcentaje para verla entera.' },
   { sel: '#arrTabs', t: 'Distribuciones', d: 'Guarda cada cambio de sitios con su fecha. Te aviso si alguien repite sitio o compañero.' },
   { sel: '#shareBtn', t: 'Imagen del mapa', d: 'Guarda el plano como imagen PNG o PDF, o imprímelo. El archivo se queda en tu ordenador.' },
-  { sel: '#helpBtn', t: 'Siempre a mano', d: 'Aquí tienes el manual y puedes repetir este recorrido cuando quieras.' }
+  { sel: '#privBtn', t: 'Tuya y en tu ordenador', d: 'Nada sale de aquí. Desde este botón puedes descargar la app y usarla sin internet.' },
+  { sel: '#helpBtn', t: 'Siempre a mano', d: 'Pulsa aquí para repetir este recorrido cuando quieras.' }
 ];
 let tour = null;
 function startTour() { closeModal(); unpick(); tour = { i: 0 }; tourStep(0); }
@@ -1143,9 +1145,14 @@ function openHelp() {
   });
 }
 
+const isLocalFile = () => location.protocol === 'file:';
 function openPrivacy() {
+  const dl = isLocalFile()
+    ? `<div class="dlbox ok">${ICON.check || '✓'}<div><b>Ya la tienes en tu ordenador</b><span>Estás usando el archivo descargado. Funciona sin internet.</span></div></div>`
+    : `<div class="dlbox"><div class="dlsteps"><b>Llévatela a tu ordenador</b><span>1. Pulsa «Descargar la app».</span><span>2. Abre el archivo <b>mapa-de-aula.html</b> con doble clic, en Chrome o Edge.</span><span>3. Úsala desde ahí: funciona sin internet.</span></div><a class="pill primary" href="mapa-de-aula.html" download="mapa-de-aula.html">${ICON.download || ''}Descargar la app</a></div>`;
   modal(`<div class="privhero">${ICON.lock}</div><h3 class="center">Nada sale de tu ordenador</h3>
     <div class="privlist"><div>✓ Ni nombres ni fotos se envían a ningún sitio.</div><div>✓ La orla se lee aquí mismo, en tu navegador.</div><div>✓ La app tiene bloqueada cualquier conexión a internet.</div><div>✓ Todo se guarda solo en este ordenador.</div></div>
+    ${dl}
     <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`);
 }
 /* ---------------- muestra anónima de otras plataformas ---------------- */
@@ -2059,7 +2066,7 @@ function bindUI() {
   $('#dsg').addEventListener('click', e => { if (e.target.closest('[data-auto]')) { e.stopPropagation(); openAuto(); } });
   $('#shareBtn').onclick = openShare;
   $('#themeBtn').onclick = openSettings;
-  $('#helpBtn').onclick = openHelp;
+  $('#helpBtn').onclick = startTour;
   $('#tip').onclick = e => { if (e.target.closest('#tipNext')) tourStep(tour.i + 1); if (e.target.closest('#tipSkip')) endTour(); if (e.target.closest('#tipBack')) tourStep(tour.i - 1); };
   window.addEventListener('resize', () => tour && placeTip());
   $('#roomTools').onclick = e => {
@@ -2086,6 +2093,7 @@ function bindUI() {
   $('#banner').onclick = e => {
     if (e.target.closest('#startMine')) openWizard(1);
     if (e.target.closest('#tourBtn')) startTour();
+    if (e.target.closest('#dlBtn')) openPrivacy();
     if (e.target.closest('#reconnect')) reconnectPhotos();
   };
   $('#arrTabs').onclick = e => {
