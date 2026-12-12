@@ -680,7 +680,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button>
+  if (!c.students.length) h = `<div class="startopts"><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button></div>`;
   else {
@@ -1114,13 +1114,27 @@ function openHelp() {
     ${item('share', 'Compartir', 'Imprime o guarda una imagen. Fotos y pistas solo si tú lo eliges.')}
     ${item('lock', 'Privacidad', 'Todo se queda en este ordenador. La app tiene bloqueada cualquier conexión a internet.')}
     <div class="hkeys"><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Esc</kbd> soltar</span><span>Rueda: zoom</span></div></div>
-    <div class="mactions"><button class="pill" id="hTour">Ver el recorrido</button><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
+    <div class="mactions"><button class="pill" id="hTour">Ver el recorrido</button><button class="pill" id="hOrla">Descargar la orla de Educamos</button><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
     card.classList.add('wide');
     card.querySelector('#hTour').onclick = startTour;
+    card.querySelector('#hOrla').onclick = openOrlaGuide;
   });
 }
 
 /* ---------------- orla de Educamos ---------------- */
+function openOrlaGuide() {
+  const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
+  modal(`<h3>Descarga la orla de Educamos</h3>
+    <div class="guide">
+      <div class="gcol">${step(1, 'Evaluación › Informes')}<img class="gshot" alt="" src="__IMG_edu1__"><div class="gstep g4">${step(4, 'Descarga el PDF y súbelo aquí')}</div></div>
+      <div class="gcol">${step(2, 'Listados · Listado · Orlas de fotografías · PDF')}${step(3, 'Elige clase y materia')}<img class="gshot" alt="" src="__IMG_edu2__">
+        <div class="gwarn"><span class="gnum">!</span><div><b>¿Optativa?</b> Marca <b>Clases vinculadas</b> y saldrán juntos los alumnos de varias clases.</div></div></div>
+    </div>
+    <div class="mactions"><span class="gpriv">${ICON.lock || ''}El PDF no sale de tu ordenador</span><span class="spacer"></span><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="gUp">Subir la orla</button></div>`, card => {
+    card.classList.add('guidecard');
+    card.querySelector('#gUp').onclick = () => { closeModal(); pickOrla(); };
+  });
+}
 function pickOrla() { $('#pdfInput').click(); }
 function splitOrlaName(n) {
   // Educamos: "Apellidos, Nombre" (a veces "Nombre de" → el "de" va con los apellidos)
@@ -1891,7 +1905,7 @@ function bindUI() {
   bindZoom();
   $('#classBtn').onclick = openClasses;
   $('#addStuBtn').onclick = openAddStudents;
-  $('#list').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; e.stopPropagation(); ({ orla: pickOrla, photos: pickPhotoFolder, list: openAddStudents })[b.dataset.add](); });
+  $('#list').addEventListener('click', e => { if (e.target.closest('[data-guide]')) { e.stopPropagation(); return openOrlaGuide(); } const b = e.target.closest('[data-add]'); if (!b) return; e.stopPropagation(); ({ orla: pickOrla, photos: pickPhotoFolder, list: openAddStudents })[b.dataset.add](); });
   $('#q').oninput = e => { query = e.target.value; renderList(); paintHues($('#list')); };
 
   $('#pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importOrla(f); };

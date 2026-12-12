@@ -617,3 +617,20 @@ aside.side{position:relative}
 .hkeys{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:4px}
 kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1px 6px;border:1px solid var(--line)}
 .banner .pill{margin-left:6px}
+
+/* guía orla Educamos */
+.howto{display:flex;align-items:center;gap:6px;align-self:flex-start;margin:8px 0 2px 4px;padding:4px 8px;border:0;border-radius:8px;background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer}
+.howto:hover{background:color-mix(in srgb,var(--accent) 8%,#fff)}
+.howto svg{width:16px;height:16px}
+.mcard.guidecard{width:min(1080px,95vw)}
+.guide{display:grid;grid-template-columns:1fr 1.45fr;gap:22px;margin:10px 0 14px;align-items:start}
+.gcol{display:flex;flex-direction:column;gap:10px}
+.guidecard>.gstep{margin-bottom:6px}
+.gstep{display:flex;align-items:center;gap:10px;font-size:15px}
+.gnum{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#3d7be0;color:#fff;font-weight:700;font-size:14px}
+.gshot{width:100%;border-radius:12px;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.gwarn{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#fdf3e1;border:1.5px solid #e9b75a;font-size:14px}
+.gwarn .gnum{background:#d9900f}
+.gpriv{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.gpriv svg{width:14px;height:14px}
+.gstep.g4{margin-top:14px}
