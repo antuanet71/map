@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bKMx60u+xOAe6g+Arzg3ARvzS6l3/wvkvUBsyA3+Fok='; style-src 'sha256-vlb/lzUGWoKgsM3wSvxjum93JsrjzxqQSXLA61qXo5I='; img-src blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TDUHqPLLaNleegzsO8EyfGAF6QB/9kbXVLURTYFyspk='; style-src 'sha256-vlb/lzUGWoKgsM3wSvxjum93JsrjzxqQSXLA61qXo5I='; img-src blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -695,7 +695,7 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
   <div class="spacer"></div>
   <button id="privBtn" class="privpill" title="Privacidad"><span data-icon="lock"></span><span>Nada sale de tu ordenador</span></button>
   <button id="undoBtn" class="iconbtn" title="Deshacer (Ctrl+Z)" data-icon="undo" disabled></button>
-  <button id="shareBtn" class="pill" title="Compartir con otro profe"><span data-icon="share"></span><span>Compartir</span></button>
+  <button id="shareBtn" class="pill" title="Guardar el mapa como imagen o PDF"><span data-icon="image"></span><span>Imagen del mapa</span></button>
   <button id="helpBtn" class="iconbtn" title="Ayuda" data-icon="help"></button>
   <button id="themeBtn" class="iconbtn" title="Ajustes" data-icon="gear"></button>
 </header>
@@ -1082,6 +1082,7 @@ const ICON = {
   pencil: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   brush: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="6" rx="2"/><path d="M18 7h3v5h-9v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5.5-5.5 4 4 2.5-2.5L21 19"/></svg>',
   share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.5M8.2 13.2l7.6 4.5"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   door: '<svg viewBox="0 0 40 40"><path d="M2 2v36" stroke-width="3"/><path d="M2 38A36 36 0 0 0 38 2" stroke-dasharray="3 3" opacity=".6"/><path d="M2 38L38 2" opacity=".0"/></svg>',
@@ -2136,7 +2137,7 @@ const TOUR = [
   { sel: '#stage .group', t: 'Mover y girar mesas', d: 'Arrastra una mesa entre otras y la fila se abre. Con el asa de la esquina la giras; con la × la quitas.' },
   { sel: '.zoomctl', t: 'Zoom', d: 'Con la rueda del ratón te acercas al aula. Pulsa el porcentaje para verla entera.' },
   { sel: '#arrTabs', t: 'Distribuciones', d: 'Guarda cada cambio de sitios con su fecha. Te aviso si alguien repite sitio o compañero.' },
-  { sel: '#shareBtn', t: 'Compartir', d: 'Imprime el plano o crea una imagen para otro profe. Nada sale por internet.' },
+  { sel: '#shareBtn', t: 'Imagen del mapa', d: 'Guarda el plano como imagen PNG o PDF, o imprímelo. El archivo se queda en tu ordenador.' },
   { sel: '#helpBtn', t: 'Siempre a mano', d: 'Aquí tienes el manual y puedes repetir este recorrido cuando quieras.' }
 ];
 let tour = null;
@@ -2179,7 +2180,7 @@ function openHelp() {
     ${item('brush', '3 · Pistas', 'Elige una pista y toca a los alumnos. En «Editar» cambias nombres y colores o creas pistas nuevas. El ojo las oculta antes de proyectar.')}
     ${item('rotR', 'Mesas', 'Arrastra una mesa entre otras y la fila se abre. Gírala con el asa de su esquina (doble clic la endereza). Quítala con la ×.')}
     ${item('plus', 'Distribuciones', 'Cada cambio puede guardarse con fecha (+ arriba). Al mover a alguien te aviso si ya se sentó ahí o con ese compañero.')}
-    ${item('share', 'Compartir', 'Imprime o guarda una imagen. Fotos y pistas solo si tú lo eliges.')}
+    ${item('image', 'Imagen del mapa', 'Guarda el plano en PNG o PDF, o imprímelo. Fotos y pistas solo si tú lo eliges.')}
     ${item('lock', 'Privacidad', 'Todo se queda en este ordenador. La app tiene bloqueada cualquier conexión a internet.')}
     <div class="hkeys"><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Esc</kbd> soltar</span><span>Rueda: zoom</span></div></div>
     <div class="mactions"><button class="pill" id="hTour">Ver el recorrido</button><button class="pill" id="hOrla">Descargar la orla de Educamos</button><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
@@ -2915,19 +2916,46 @@ function bindBrush() {
 /* ---------------- compartir (sin internet: un archivo que tú decides cómo pasar) ---------------- */
 let shareOpts = { photos: false, tags: false };
 function openShare() {
-  modal(`<h3>Compartir con otro profe</h3>
-    <p>Nada se envía por internet. Creo una imagen del mapa que puedes copiar y pegar en un correo, o guardar y enviarla como quieras. Se ve bien en cualquier ordenador o móvil.</p>
+  shareOpts.fmt = shareOpts.fmt || 'png';
+  modal(`<h3>Imagen del mapa</h3>
     <div class="fields">
+      <div class="seg fmtseg"><button data-fmt="png">Imagen PNG</button><button data-fmt="pdf">PDF</button></div>
       <label class="switch">Incluir las fotos<input type="checkbox" id="shPhotos"${shareOpts.photos ? ' checked' : ''}></label>
       <label class="switch">Incluir las pistas<input type="checkbox" id="shTags"${shareOpts.tags ? ' checked' : ''}></label>
-      <div class="note">${ICON.lock}<span>Fotos y pistas son datos personales del alumnado: inclúyelos solo si tu compañero debe verlos, y compártelo por un canal del centro.</span></div>
+      <div class="note">${ICON.lock}<span>Se guarda en tu ordenador. Nada se envía: tú decides qué hacer con el archivo.</span></div>
     </div>
-    <div class="mactions"><button class="pill ghost" data-close>Cancelar</button><button class="pill" id="shPrint">Imprimir</button><button class="pill" id="shCopy">Copiar imagen</button><button class="pill primary" id="shFile">Guardar imagen</button></div>`, card => {
+    <div class="mactions"><button class="pill ghost" id="shPrint">Imprimir</button><button class="pill ghost" id="shCopy">Copiar</button><span class="spacer"></span><button class="pill ghost" data-close>Cancelar</button><button class="pill primary" id="shFile">Guardar</button></div>`, card => {
+    const read = () => { shareOpts = { ...shareOpts, photos: card.querySelector('#shPhotos').checked, tags: card.querySelector('#shTags').checked }; };
+    const sync = () => { $$('[data-fmt]', card).forEach(b => b.classList.toggle('on', b.dataset.fmt === shareOpts.fmt)); card.querySelector('#shCopy').hidden = shareOpts.fmt !== 'png'; };
+    $$('[data-fmt]', card).forEach(b => b.onclick = () => { shareOpts.fmt = b.dataset.fmt; sync(); });
+    sync();
     card.querySelector('#shCopy').onclick = async () => { read(); closeModal(); await copyShare(); };
-    const read = () => { shareOpts = { photos: card.querySelector('#shPhotos').checked, tags: card.querySelector('#shTags').checked }; };
     card.querySelector('#shPrint').onclick = () => { read(); closeModal(); printPlan(); };
     card.querySelector('#shFile').onclick = async () => { read(); closeModal(); await downloadShare(); };
   });
+}
+/* PDF de una página con la imagen del mapa (JPEG), hecho aquí mismo */
+async function imageToPDF(blob) {
+  const img = await createImageBitmap(blob);
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0);
+  const jpg = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92))).arrayBuffer());
+  const land = img.width > img.height, PW = land ? 842 : 595, PH = land ? 595 : 842, m = 28;
+  const sc = Math.min((PW - 2 * m) / img.width, (PH - 2 * m) / img.height), w = img.width * sc, h = img.height * sc;
+  const x = (PW - w) / 2, y = (PH - h) / 2, f = v => v.toFixed(2);
+  const content = `q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(y)} cm /Im0 Do Q`;
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
+  push('%PDF-1.4\n');
+  const obj = (n, body, stream) => { offs[n] = len; push(`${n} 0 obj\n${body}\n`); if (stream) { push('stream\n'); push(stream); push('\nendstream\n'); } push('endobj\n'); };
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4, `<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+  obj(5, `<< /Length ${content.length} >>`, content);
+  const xref = len;
+  push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
 }
 function planTitle() {
   const d = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -3020,14 +3048,16 @@ async function copyShare() {
   } catch { toast('No he podido copiarla. Usa «Guardar imagen».', 'warn'); }
 }
 async function downloadShare() {
-  const blob = await renderPlanImage(shareOpts);
+  const pdf = shareOpts.fmt === 'pdf';
+  let blob = await renderPlanImage(shareOpts);
+  if (pdf) blob = await imageToPDF(blob);
   const { title } = planTitle();
-  const fname = `Mapa de aula - ${title.replace(/[\\/:*?"<>|·]/g, '-').replace(/\s+/g, ' ')}.png`;
+  const fname = `Mapa de aula - ${title.replace(/[\\/:*?"<>|·]/g, '-').replace(/\s+/g, ' ')}.${pdf ? 'pdf' : 'png'}`;
   if (window.showSaveFilePicker) {
     try {
-      const fh = await window.showSaveFilePicker({ suggestedName: fname, types: [{ description: 'Imagen PNG', accept: { 'image/png': ['.png'] } }] });
+      const fh = await window.showSaveFilePicker({ suggestedName: fname, types: [pdf ? { description: 'PDF', accept: { 'application/pdf': ['.pdf'] } } : { description: 'Imagen PNG', accept: { 'image/png': ['.png'] } }] });
       const w = await fh.createWritable(); await w.write(blob); await w.close();
-      toast('Imagen guardada. Ya puedes enviarla a tu compañero.');
+      toast(pdf ? 'PDF guardado en tu ordenador.' : 'Imagen guardada en tu ordenador.');
       return;
     } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -3035,7 +3065,7 @@ async function downloadShare() {
   a.href = URL.createObjectURL(blob); a.download = fname;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('Imagen descargada. Ya puedes enviarla a tu compañero.');
+  toast(pdf ? 'PDF guardado en Descargas.' : 'Imagen guardada en Descargas.');
 }
 function printPlan() {
   const { title, date } = planTitle();
