@@ -5,6 +5,8 @@ for im in sorted((src/'img').glob('*.webp')):
     js = js.replace('__IMG_' + im.stem + '__', 'data:image/webp;base64,' + base64.b64encode(im.read_bytes()).decode())
 h = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"
 csp = ("default-src 'none'; script-src " + h(js) + "; style-src " + h(css) +
-       "; img-src blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'")
+       "; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'")
 html = html.replace('__CSP__', csp).replace('__CSS__', css).replace('__JS__', js)
 out.write_text(html); print(out, len(html))
+# versión para el service worker: cambia con cada build y fuerza la actualización
+(out.parent / 'sw.version').write_text(hashlib.sha256(html.encode()).hexdigest()[:12])

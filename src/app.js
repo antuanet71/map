@@ -367,11 +367,12 @@ function render() {
   // banner
   const banner = $('#banner');
   if (c.demo) {
-    banner.innerHTML = `Esta es una clase de ejemplo: toca, arrastra y prueba. <button class="pill" id="tourBtn">Ver recorrido</button>${isLocalFile() ? '' : '<button class="pill" id="dlBtn">Descargar la app</button>'}<button class="pill primary" id="startMine">Crear mi clase</button>`;
+    banner.innerHTML = `Esta es una clase de ejemplo: toca, arrastra y prueba. <button class="pill" id="tourBtn">Ver recorrido</button>${canInstall() ? `<button class="pill" id="dlBtn">${ICON.download}Instalar la app</button>` : ''}<button class="pill primary" id="startMine">Crear mi clase</button>`;
   } else if (photoState === 'needs-permission') {
     banner.innerHTML = `Tus fotos están guardadas en «${esc(photoDir.name)}». <button class="pill primary" id="reconnect">Mostrar fotos</button>`;
   } else banner.innerHTML = '';
   banner.hidden = !banner.innerHTML;
+  $('#installBtn').hidden = !(installEvt && canInstall());
   $('#app').classList.toggle('withbanner', !banner.hidden);
 
   renderList();
@@ -1092,7 +1093,7 @@ const TOUR = [
   { sel: '.zoomctl', t: 'Zoom', d: 'Con la rueda del ratón te acercas al aula. Pulsa el porcentaje para verla entera.' },
   { sel: '#arrTabs', t: 'Distribuciones', d: 'Guarda cada cambio de sitios con su fecha. Te aviso si alguien repite sitio o compañero.' },
   { sel: '#shareBtn', t: 'Imagen del mapa', d: 'Guarda el plano como imagen PNG o PDF, o imprímelo. El archivo se queda en tu ordenador.' },
-  { sel: '#privBtn', t: 'Tuya y en tu ordenador', d: 'Nada sale de aquí. Desde este botón puedes descargar la app y usarla sin internet.' },
+  { sel: '#privBtn', t: 'Tuya y en tu ordenador', d: 'Nada sale de aquí. Desde este botón puedes instalar la app en tu ordenador y usarla sin internet.' },
   { sel: '#helpBtn', t: 'Siempre a mano', d: 'Pulsa aquí para repetir este recorrido cuando quieras.' }
 ];
 let tour = null;
@@ -1146,15 +1147,40 @@ function openHelp() {
 }
 
 const isLocalFile = () => location.protocol === 'file:';
+/* instalar como app (PWA): solo desde la web; el service worker guarda la app para usarla sin internet */
+let installEvt = null;
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches;
+const canInstall = () => !isLocalFile() && !isInstalled();
+function setupPWA() {
+  if (isLocalFile() || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('sw.js').catch(() => { });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
+  addEventListener('appinstalled', () => { installEvt = null; render(); toast('¡Instalada! Ya la tienes como una app más en tu ordenador.'); });
+}
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r && r.outcome === 'accepted') installEvt = null; return; }
+  openPrivacy();
+}
+function installBox() {
+  if (isInstalled()) return `<div class="dlbox ok">${ICON.lock}<div><b>Ya está instalada</b><span>La usas como una app más del ordenador. Funciona sin internet.</span></div></div>`;
+  if (isLocalFile()) return '';
+  const edge = /Edg\//.test(navigator.userAgent);
+  return `<div class="dlbox"><div class="dlsteps"><b>Instálala en tu ordenador</b>
+      ${installEvt ? `<span>Pulsa «Instalar» y confirma. Aparecerá como una app más, con su icono.</span>`
+      : edge ? `<span>En Edge: menú <b>···</b> › <b>Aplicaciones</b> › <b>Instalar este sitio como aplicación</b>.</span>`
+      : `<span>En Chrome: pulsa el icono de instalar <b>⊕</b> a la derecha de la barra de direcciones, o menú <b>⋮</b> › <b>Enviar, guardar y compartir</b> › <b>Instalar página como aplicación</b>.</span>`}
+      <span>Después se abre desde el escritorio o el menú de inicio y funciona sin internet.</span></div>
+      ${installEvt ? `<button class="pill primary" id="doInstall">${ICON.download || ''}Instalar</button>` : ''}</div>`;
+}
 function openPrivacy() {
-  const dl = isLocalFile()
-    ? `<div class="dlbox ok">${ICON.check || '✓'}<div><b>Ya la tienes en tu ordenador</b><span>Estás usando el archivo descargado. Funciona sin internet.</span></div></div>`
-    : `<div class="dlbox"><div class="dlsteps"><b>Llévatela a tu ordenador</b><span>1. Pulsa «Descargar la app».</span><span>2. Abre el archivo <b>mapa-de-aula.html</b> con doble clic, en Chrome o Edge.</span><span>3. Úsala desde ahí: funciona sin internet.</span></div><a class="pill primary" href="mapa-de-aula.html" download="mapa-de-aula.html">${ICON.download || ''}Descargar la app</a></div>`;
   modal(`<div class="privhero">${ICON.lock}</div><h3 class="center">Nada sale de tu ordenador</h3>
     <div class="privlist"><div>✓ Ni nombres ni fotos se envían a ningún sitio.</div><div>✓ La orla se lee aquí mismo, en tu navegador.</div><div>✓ La app tiene bloqueada cualquier conexión a internet.</div><div>✓ Todo se guarda solo en este ordenador.</div></div>
-    ${dl}
-    <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`);
+    ${installBox()}
+    <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
+    const b = card.querySelector('#doInstall'); if (b) b.onclick = () => { closeModal(); installApp(); };
+  });
 }
+
 /* ---------------- muestra anónima de otras plataformas ---------------- */
 const SAMPLE_EMAIL = 'map@acercate.pro';
 const KEEP_WORDS = new Set(('clase materia curso escolar grupo grupos alumno alumna alumnos alumnado orla nombre nombres apellido apellidos tutor tutora fecha página pág de del la las el los y e en evaluación centro colegio instituto unidad nivel etapa eso bachillerato bach primaria infantil fp asignatura área profesor profesora docente listado lista fotos foto fotografías fotografía cuadrante seguimiento académico año primero segundo tercero cuarto quinto sexto 1º 2º 3º 4º 5º 6º informe trimestre').split(' '));
@@ -2076,6 +2102,8 @@ function bindUI() {
     if (e.target.closest('#zFit')) { setViewZoom(1); centerRoom(); }
   };
   bindZoom();
+  setupPWA();
+  $('#installBtn').onclick = installApp;
   $('#classBtn').onclick = openClasses;
   $('#addStuBtn').onclick = openAddStudents;
   $('#list').addEventListener('click', e => { if (e.target.closest('[data-guide]')) { e.stopPropagation(); return openOrlaGuide(); } if (e.target.closest('[data-sample]')) { e.stopPropagation(); return openSample(); } const b = e.target.closest('[data-add]'); if (!b) return; e.stopPropagation(); ({ orla: pickOrla, photos: pickPhotoFolder, list: openAddStudents })[b.dataset.add](); });
@@ -2093,7 +2121,7 @@ function bindUI() {
   $('#banner').onclick = e => {
     if (e.target.closest('#startMine')) openWizard(1);
     if (e.target.closest('#tourBtn')) startTour();
-    if (e.target.closest('#dlBtn')) openPrivacy();
+    if (e.target.closest('#dlBtn')) installApp();
     if (e.target.closest('#reconnect')) reconnectPhotos();
   };
   $('#arrTabs').onclick = e => {

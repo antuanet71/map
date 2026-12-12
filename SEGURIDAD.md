@@ -14,6 +14,7 @@ Revisión de *Mapa de aula* frente a los puntos de la guía «Seguridad en apps�
 | Minimizar metadatos | La «huella» para pedir otra plataforma no contiene fotos ni nombres (letras → A/a, números → 9). Comprobado contra una orla real: ningún nombre aparece. | ✅ |
 | Archivos externos no confiables (PDF) | El lector de PDF es propio y no ejecuta nada. Añadidos límites ante PDFs malformados: 60 MB por archivo y 40 MB por flujo descomprimido («bomba» de compresión probada: se rechaza sin colgarse). | ✅ Corregido |
 | Modo depuración | No existe. | ✅ |
+| App instalable (service worker) | El service worker solo guarda en caché los archivos de la propia app para que funcione sin internet. No atiende ni hace peticiones a otros dominios y no envía nada. La CSP solo permite `worker-src 'self'` y `manifest-src 'self'`; las conexiones siguen bloqueadas (`connect-src 'none'`). | ✅ |
 
 ## Riesgos que quedan (y cómo reducirlos)
 - **El ordenador es la caja fuerte.** Los datos están en el navegador de ese usuario del sistema. Quien use tu sesión del ordenador podría verlos: bloquea la sesión al levantarte.
