@@ -17,7 +17,8 @@ if (!hash_equals($CLAVE, (string)($_SERVER['PHP_AUTH_PW'] ?? ''))) {
 }
 $all = json_decode((string)@file_get_contents(__DIR__ . '/datos/visitas.json'), true) ?: [];
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-$nombre = fn($slug) => mb_strtoupper(mb_substr(str_replace('-', ' ', $slug), 0, 1)) . mb_substr(str_replace('-', ' ', $slug), 1);
+$NOMBRES = ['mapa-de-aula' => 'Mapa de aula', 'cesta' => 'Cesta', 'etymos' => 'Étymos', 'ritmo-caco' => 'Ritmo CACO'];   // nombres bonitos (opcional)
+$nombre = fn($slug) => $NOMBRES[$slug] ?? mb_strtoupper(mb_substr(str_replace('-', ' ', $slug), 0, 1)) . mb_substr(str_replace('-', ' ', $slug), 1);
 $COL = ['#7262e6', '#e0913a', '#2e9e83', '#d4547a', '#3d86d6', '#9a8b3a', '#8a5cc2', '#5b6b7a'];
 $DAYS = 60;
 $dias = []; for ($i = $DAYS - 1; $i >= 0; $i--) $dias[] = date('Y-m-d', strtotime("-$i day"));
