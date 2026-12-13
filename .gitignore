@@ -5,3 +5,5 @@ servidor/opinion/clave.php
 servidor/opinion/datos/
 servidor/app/clave.php
 servidor/app/datos/
+servidor/stats/clave.php
+servidor/stats/datos/

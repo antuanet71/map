@@ -1,11 +1,13 @@
 #!/bin/sh
-# Monta la carpeta para acercate.pro/apps/map/ (app + contador + formulario de opinión)
+# Monta la carpeta apps/ para acercate.pro: map/ (app + opinión) y stats/ (contador común y panel)
 set -e
 OUT="$1"
-mkdir -p "$OUT"
-./tools/site.sh "$OUT"
-mv "$OUT/index.html" "$OUT/app.html"          # la entrega index.php, que cuenta la visita
-rm -f "$OUT/mapa-de-aula.html"
-cp servidor/app/index.php servidor/app/estadisticas.php servidor/app/.htaccess servidor/app/LEEME.md "$OUT/"
-mkdir -p "$OUT/opinion"
-cp servidor/opinion/index.php servidor/opinion/ver.php "$OUT/opinion/"
+mkdir -p "$OUT/map" "$OUT/stats"
+./tools/site.sh "$OUT/map"
+mv "$OUT/map/index.html" "$OUT/map/app.html"     # la entrega index.php, que cuenta la visita
+rm -f "$OUT/map/mapa-de-aula.html"
+cp servidor/app/index.php servidor/app/.htaccess "$OUT/map/"
+mkdir -p "$OUT/map/opinion"
+cp servidor/opinion/index.php servidor/opinion/ver.php "$OUT/map/opinion/"
+cp servidor/stats/index.php servidor/stats/contador.php servidor/stats/c.php servidor/stats/.htaccess "$OUT/stats/"
+cp servidor/LEEME.md "$OUT/"
