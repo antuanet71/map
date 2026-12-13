@@ -1268,7 +1268,7 @@ function openSample() {
 
 /* ---------------- tu opinión ----------------
    La app no envía nada: abre en otra pestaña el formulario de acercate.pro y allí se escribe la opinión. */
-const FEEDBACK_URL = 'https://acercate.pro/map/opinion/';
+const FEEDBACK_URL = 'https://acercate.pro/apps/map/opinion/';
 function openFeedback() {
   const a = document.createElement('a'); a.href = FEEDBACK_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
   document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);

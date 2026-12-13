@@ -5,7 +5,7 @@ La app no envía nada. El botón «Tu opinión» solo abre esta página en otra 
 ## Instalación (una vez)
 
 1. Sube la carpeta `opinion/` a tu alojamiento para que quede en
-   **https://acercate.pro/map/opinion/**. Si la pones en otra dirección, dímelo y cambio el enlace de la app.
+   **https://acercate.pro/apps/map/opinion/**. Si la pones en otra dirección, dímelo y cambio el enlace de la app.
 2. Crea en esa misma carpeta un archivo `clave.php` con tu contraseña. Este archivo no se sube a GitHub.
    ```php
    <?php return 'una-contraseña-larga-que-solo-sepas-tú';
@@ -16,7 +16,7 @@ El alojamiento tiene que tener PHP 7.4 o superior.
 
 ## Leer las opiniones
 
-Abre **https://acercate.pro/map/opinion/ver.php**. Pide una contraseña: el usuario da igual y la contraseña es la de `clave.php`. Ahí verás:
+Abre **https://acercate.pro/apps/map/opinion/ver.php**. Pide una contraseña: el usuario da igual y la contraseña es la de `clave.php`. Ahí verás:
 
 - las opiniones, de la más reciente a la más antigua;
 - la media de estrellas;
