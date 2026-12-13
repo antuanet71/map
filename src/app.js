@@ -706,7 +706,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF</b><span>Educamos u otra: fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
+  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF</b><span>PDF de Educamos u otra, o una imagen de la orla</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button><button class="howto subtle" data-sample>¿Usas otra plataforma? Ayúdame a añadirla</button></div>`;
   else {
@@ -1281,12 +1281,23 @@ function splitOrlaName(n) {
 async function importOrla(file) {
   toast('Leyendo la orla…');
   let data;
-  try { data = await parseOrlaPDF(new Uint8Array(await file.arrayBuffer())); }
-  catch (e) { console.warn(e); return toast('No he podido leer ese PDF. ¿Es una orla con fotos y nombres?', 'warn'); }
+  const isImg = /^image\//.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
+  if (isImg) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const boxes = await detectPortraits(bmp);
+      const blobs = boxes.length ? await cropPortraits(bmp, boxes) : [];
+      data = { students: blobs.map(b => ({ name: '', jpeg: b })), clase: '', image: true };
+    } catch (e) { console.warn(e); return toast('No he podido abrir esa imagen.', 'warn'); }
+    if (!data.students.length) return toast('No he encontrado retratos en esa imagen. Prueba con la orla en PDF o con una carpeta de fotos.', 'warn');
+  } else {
+    try { data = await parseOrlaPDF(new Uint8Array(await file.arrayBuffer())); }
+    catch (e) { console.warn(e); return toast('No he podido leer ese PDF. ¿Es una orla con fotos y nombres?', 'warn'); }
+  }
   if (!data.students.length) return toast('No he encontrado alumnos con foto en ese PDF. Si es la orla de tu plataforma, ayúdame a añadirla desde «¿Usas otra plataforma?».', 'warn');
   const rows = await Promise.all(data.students.map(async s => {
     const sp = splitOrlaName(s.name);
-    const f = new File([s.jpeg], `orla-${s.num ?? ''}-${s.name}.jpg`, { type: 'image/jpeg', lastModified: 1 });
+    const f = new File([s.jpeg], `orla-${s.num ?? ''}-${s.name || 'foto'}.jpg`, { type: 'image/jpeg', lastModified: 1 });
     let url = ''; try { url = URL.createObjectURL(await makeThumb(f)); } catch { }
     return { ...sp, group: s.group, num: s.num, file: f, url, on: true };
   }));
@@ -1296,8 +1307,10 @@ async function importOrla(file) {
   const demoExists = S.classes.some(c => c.demo);
   const groups = [...new Set(rows.map(r => r.group).filter(Boolean))];
   modal(`<h3>Orla de la clase</h3>
-    <p>He encontrado <b>${rows.length} alumnos</b> con su foto${data.clase ? ` en «${esc(data.clase)}»` : ''}${data.curso ? ` (${esc(data.curso)})` : ''}${groups.length > 1 ? `, de los grupos ${groups.map(esc).join(' y ')}` : ''}. Revisa los nombres si quieres y listo.</p>
-    <div class="note">${ICON.lock}<span>El PDF se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio. Solo guardo las fotos reducidas en este ordenador.</span></div>
+    ${data.image ? `<p>He recortado <b>${rows.length} fotos</b> de la imagen. Los nombres de una imagen no los puedo leer sin internet: pégalos aquí en orden (de izquierda a derecha y de arriba abajo), uno por línea, o escríbelos en cada foto.</p>
+    <textarea class="txt" id="opaste" rows="4" placeholder="Carlos Méndez\nAndrea Flores\n…"></textarea>
+    <div class="note">${ICON.lock}<span>La imagen se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio.</span></div>` : `<p>He encontrado <b>${rows.length} alumnos</b> con su foto${data.clase ? ` en «${esc(data.clase)}»` : ''}${data.curso ? ` (${esc(data.curso)})` : ''}${groups.length > 1 ? `, de los grupos ${groups.map(esc).join(' y ')}` : ''}. Revisa los nombres si quieres y listo.</p>
+    <div class="note">${ICON.lock}<span>El PDF se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio. Solo guardo las fotos reducidas en este ordenador.</span></div>`}
     <div class="fields">
       <div class="seg" id="otarget"><button data-t="new">Crear una clase nueva</button><button data-t="current">Añadir a «${esc(c0.name)}»</button></div>
       <label class="f" id="onamef">Nombre de la clase<input class="txt" id="oname" value="${esc(suggested)}"></label>
@@ -1319,6 +1332,16 @@ async function importOrla(file) {
     drawT();
     $$('#otarget button', card).forEach(b => b.onclick = () => { target = b.dataset.t; drawT(); });
     const box = card.querySelector('#irows'), cnt = () => rows.filter(r => r.on).length;
+    const paste = card.querySelector('#opaste');
+    if (paste) paste.addEventListener('input', () => {
+      const names = paste.value.split(/\r?\n|\t|;/).map(x => x.replace(/^\s*\d+[.)\-\s]+/, '').trim()).filter(Boolean);
+      rows.forEach((r, i) => {
+        const sp = names[i] ? splitOrlaName(names[i]) : { first: '', last: '' };
+        r.first = sp.first; r.last = sp.last;
+        const row = box.querySelector(`.irow[data-i="${i}"]`);
+        row.querySelector('.ifirst').value = r.first; row.querySelector('.ilast').value = r.last;
+      });
+    });
     box.addEventListener('input', e => {
       const row = e.target.closest('.irow'); if (!row || e.target.matches('.ion')) return;
       const r = rows[+row.dataset.i]; r.first = row.querySelector('.ifirst').value; r.last = row.querySelector('.ilast').value;
@@ -1344,9 +1367,11 @@ async function importOrla(file) {
       }
       const stored = [];
       let added = 0, matched = 0;
-      for (const r of rows) {
+      for (const [ri, r] of rows.entries()) {
         if (!r.on) continue;
-        const first = r.first.trim(), last = r.last.trim(), name = fullName({ first, last });
+        let first = r.first.trim(), last = r.last.trim();
+        if (data.image && !first && !last) { first = 'Alumno'; last = (ri >= 26 ? String.fromCharCode(64 + Math.floor(ri / 26)) : '') + String.fromCharCode(65 + ri % 26); }  // sin números: el nombre de la foto ignora cifras   // la foto no se pierde: se renombra luego en la ficha
+        const name = fullName({ first, last });
         if (!name) continue;
         const base = last ? `${last}, ${first}` : first;
         let blob = null; try { blob = await makeThumb(r.file); } catch { }
