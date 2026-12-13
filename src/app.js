@@ -1267,34 +1267,11 @@ function openSample() {
 }
 
 /* ---------------- tu opinión ----------------
-   La app no envía nada: solo prepara el correo (o deja copiar el texto y la dirección). */
+   La app no envía nada: abre en otra pestaña el formulario de acercate.pro y allí se escribe la opinión. */
+const FEEDBACK_URL = 'https://acercate.pro/map/opinion/';
 function openFeedback() {
-  let stars = 0;
-  const star = i => `<button class="fstar" data-st="${i}" title="${i} de 5" aria-label="${i} estrellas"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>`;
-  modal(`<h3>Tu opinión</h3><p>Cuéntame qué te ha parecido o qué mejorarías. No escribas tu nombre ni datos personales, ni nombres de alumnos.</p>
-    <div class="fstars" id="fStars">${[1, 2, 3, 4, 5].map(star).join('')}</div>
-    <label class="f">Comentario (opcional)<textarea class="txt" id="fText" rows="4"></textarea></label>
-    <div id="fAlt" hidden><p class="help">¿No se ha abierto tu correo? Copia el texto y envíalo desde tu correo a esta dirección:</p>
-      <div class="smail"><code id="fAddr">${esc(SAMPLE_EMAIL)}</code><button class="pill" id="fCopyA">Copiar la dirección</button><button class="pill" id="fCopyT">Copiar el texto</button></div></div>
-    <div class="mactions"><span class="gpriv">${ICON.lock || ''}La app no envía nada: se abre tu correo</span><span class="spacer"></span><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="fSend">Enviar</button></div>
-    <p class="fpref">¿Prefieres escribirme? <b>${esc(SAMPLE_EMAIL)}</b></p>`, card => {
-    card.classList.add('fcard');
-    const paint = () => $$('.fstar', card).forEach(b => b.classList.toggle('on', +b.dataset.st <= stars));
-    card.querySelector('#fStars').onclick = e => { const b = e.target.closest('.fstar'); if (b) { stars = +b.dataset.st; paint(); } };
-    const text = () => `Valoración: ${stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) + ` (${stars}/5)` : 'sin estrellas'}\n\n${card.querySelector('#fText').value.trim() || '(sin comentario)'}\n\n— Enviado desde Mapa de aula`;
-    const copy = async (str, btn, label) => {
-      let ok = false; try { await navigator.clipboard.writeText(str); ok = true; } catch { }
-      if (!ok) { const ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch { } ta.parentNode.removeChild(ta); }
-      btn.textContent = ok ? '✓ Copiado' : 'No he podido copiarlo'; setTimeout(() => btn.textContent = label, 2500);
-    };
-    card.querySelector('#fCopyA').onclick = e => copy(SAMPLE_EMAIL, e.currentTarget, 'Copiar la dirección');
-    card.querySelector('#fCopyT').onclick = e => copy(text(), e.currentTarget, 'Copiar el texto');
-    card.querySelector('#fSend').onclick = () => {
-      if (!stars && !card.querySelector('#fText').value.trim()) return toast('Pon unas estrellas o escribe algo 🙂', 'warn');
-      location.href = `mailto:${SAMPLE_EMAIL}?subject=${encodeURIComponent('Mi opinión sobre Mapa de aula')}&body=${encodeURIComponent(text())}`;
-      card.querySelector('#fAlt').hidden = false;   // por si no hay app de correo
-    };
-  });
+  const a = document.createElement('a'); a.href = FEEDBACK_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
 }
 
 /* ---------------- orla de Educamos ---------------- */
