@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wYPnNd75+UDM5VYuMCvFVLbfx0Xxel24NDYnzskYT30='; style-src 'sha256-w3n3UHn4t+ft+N5p4f8im29+swtyMNu+ZM1+eqmzBgQ='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+kJ4jJMZ0qP7wbKc5qIo92pbw1VSI24J6VjBjtKv0aA='; style-src 'sha256-Vxnmdl1SvQ3h/dLz153qItBDhTFO44nIA3oUPvNZSe8='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -724,6 +724,20 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .xhandle svg,.xdel svg,.xrot svg,.group.gs-1 .xhandle svg{width:14px;height:14px}
 .smail{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .smail code{font:600 14px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--surface-2,#f3efe8);padding:9px 12px;border-radius:10px;user-select:all}
+
+/* tu opinión */
+.fstars{display:flex;gap:6px;margin:6px 0 14px}
+.fstar{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:none;border:0;cursor:pointer}
+.fstar svg{width:32px;height:32px;fill:none;stroke:#e0a12b;stroke-width:1.6;stroke-linejoin:round;transition:transform .12s}
+.fstar:hover svg{transform:scale(1.12)}
+.fstar.on svg{fill:#f2b53a;stroke:#e0a12b}
+.fcard #fAlt{margin-top:12px}
+.fpref{margin:10px 0 0;font-size:13px;color:var(--muted)}
+/* pie del panel: siempre cabe (botones compactos; si no, en dos líneas) */
+.pfoot{flex-wrap:wrap;gap:6px}
+.pfoot .pill{padding-left:12px;padding-right:12px;white-space:nowrap}
+.pfoot .spacer{flex:1 1 0;min-width:0}
+.pfoot .pfl{display:none}
 </style>
 </head>
 <body>
@@ -2554,6 +2568,37 @@ function openSample() {
   });
 }
 
+/* ---------------- tu opinión ----------------
+   La app no envía nada: solo prepara el correo (o deja copiar el texto y la dirección). */
+function openFeedback() {
+  let stars = 0;
+  const star = i => `<button class="fstar" data-st="${i}" title="${i} de 5" aria-label="${i} estrellas"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>`;
+  modal(`<h3>Tu opinión</h3><p>Cuéntame qué te ha parecido o qué mejorarías. No escribas tu nombre ni datos personales, ni nombres de alumnos.</p>
+    <div class="fstars" id="fStars">${[1, 2, 3, 4, 5].map(star).join('')}</div>
+    <label class="f">Comentario (opcional)<textarea class="txt" id="fText" rows="4"></textarea></label>
+    <div id="fAlt" hidden><p class="help">¿No se ha abierto tu correo? Copia el texto y envíalo desde tu correo a esta dirección:</p>
+      <div class="smail"><code id="fAddr">${esc(SAMPLE_EMAIL)}</code><button class="pill" id="fCopyA">Copiar la dirección</button><button class="pill" id="fCopyT">Copiar el texto</button></div></div>
+    <div class="mactions"><span class="gpriv">${ICON.lock || ''}La app no envía nada: se abre tu correo</span><span class="spacer"></span><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="fSend">Enviar</button></div>
+    <p class="fpref">¿Prefieres escribirme? <b>${esc(SAMPLE_EMAIL)}</b></p>`, card => {
+    card.classList.add('fcard');
+    const paint = () => $$('.fstar', card).forEach(b => b.classList.toggle('on', +b.dataset.st <= stars));
+    card.querySelector('#fStars').onclick = e => { const b = e.target.closest('.fstar'); if (b) { stars = +b.dataset.st; paint(); } };
+    const text = () => `Valoración: ${stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) + ` (${stars}/5)` : 'sin estrellas'}\n\n${card.querySelector('#fText').value.trim() || '(sin comentario)'}\n\n— Enviado desde Mapa de aula`;
+    const copy = async (str, btn, label) => {
+      let ok = false; try { await navigator.clipboard.writeText(str); ok = true; } catch { }
+      if (!ok) { const ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch { } ta.parentNode.removeChild(ta); }
+      btn.textContent = ok ? '✓ Copiado' : 'No he podido copiarlo'; setTimeout(() => btn.textContent = label, 2500);
+    };
+    card.querySelector('#fCopyA').onclick = e => copy(SAMPLE_EMAIL, e.currentTarget, 'Copiar la dirección');
+    card.querySelector('#fCopyT').onclick = e => copy(text(), e.currentTarget, 'Copiar el texto');
+    card.querySelector('#fSend').onclick = () => {
+      if (!stars && !card.querySelector('#fText').value.trim()) return toast('Pon unas estrellas o escribe algo 🙂', 'warn');
+      location.href = `mailto:${SAMPLE_EMAIL}?subject=${encodeURIComponent('Mi opinión sobre Mapa de aula')}&body=${encodeURIComponent(text())}`;
+      card.querySelector('#fAlt').hidden = false;   // por si no hay app de correo
+    };
+  });
+}
+
 /* ---------------- orla de Educamos ---------------- */
 function openOrlaGuide() {
   const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
@@ -3083,7 +3128,7 @@ function designHTML() {
     ${n && total !== n ? `<button class="linkbtn fitbtn" id="fitSeats">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
-    <div class="pfoot"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
+    <div class="pfoot"><button class="pill ghost" data-stab="list" title="Volver a Alumnos">←<span class="pfl"> Alumnos</span></button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
 }
 
 function openSettings() {
@@ -3093,9 +3138,10 @@ function openSettings() {
     <div class="lbl">Fotos</div><div class="seg"><button class="${st.shape !== 'circle' ? 'on' : ''}" data-shape="sq">Cuadradas</button><button class="${st.shape === 'circle' ? 'on' : ''}" data-shape="circle">Redondas</button></div>
     <div class="row zoomrow"><span class="sub">Zoom</span><input type="range" id="zoom" min="1" max="1.8" step="0.05" value="${st.zoom || 1}"><b id="zoomv">${Math.round((st.zoom || 1) * 100)}%</b></div>
     <div class="note">${ICON.lock}<span>Todo se queda en este ordenador.</span></div></div>
-    <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Listo</button></div>`, card => {
+    <div class="mactions"><button class="pill ghost" id="sFeedback">★ Tu opinión</button><span class="spacer"></span><button class="pill primary" data-close>Listo</button></div>`, card => {
     card.addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) return;
+      if (t.id === 'sFeedback') return openFeedback();
       if (t.dataset.accent) S.settings.accent = t.dataset.accent;
       else if (t.dataset.size) S.settings.size = t.dataset.size;
       else if (t.dataset.shape) S.settings.shape = t.dataset.shape;
@@ -3121,7 +3167,8 @@ function themeHTML() {
     <button class="pill" id="addPista">${ICON.plus}Nueva pista</button>
     <label class="switch">Mostrar pistas y avisos<input type="checkbox" id="showTags"${st.showTags ? ' checked' : ''}></label>
   <p class="help">Apágalas antes de proyectar el mapa en clase: los puntos de colores desaparecen y nadie ve nada.</p></div>
-  <div class="block"><h4>Privacidad</h4><div class="note">${ICON.lock}<span>Todo se guarda solo en este navegador de este ordenador. La aplicación tiene bloqueada cualquier conexión a internet, así que ningún dato ni foto puede salir de aquí.</span></div></div>`;
+  <div class="block"><h4>Privacidad</h4><div class="note">${ICON.lock}<span>Todo se guarda solo en este navegador de este ordenador. La aplicación tiene bloqueada cualquier conexión a internet, así que ningún dato ni foto puede salir de aquí.</span></div></div>
+  <div class="block"><h4>Tu opinión</h4><p class="help">¿Qué te parece la app? ¿Qué mejorarías?</p><button class="pill" id="openFeedback">★ Dar mi opinión</button></div>`;
 }
 
 const openSec = { tags: true, pairs: false, hist: false };
@@ -3519,6 +3566,7 @@ function bindUI() {
     if (t.dataset.addx) return addExtraUI(+t.dataset.addx);
     if (t.dataset.stab) return;
     if (t.dataset.shape) { S.settings.shape = t.dataset.shape; commit(); return renderDrawer(); }
+    if (t.id === 'openFeedback') return openFeedback();
     if (t.id === 'unrot') { snapshot(); delete arr().layout.rot; return commit(); }
     if (t.id === 'addPista') { snapshot(); S.settings.customPistas = [...customPistas(), { id: uid(), label: 'Nueva pista', color: '#e58fb6' }]; commit(); renderBrushbar(); setTimeout(() => { const ins = $$('.plabel'); const last = ins[ins.length - 1]; last && (last.focus(), last.select()); }, 30); return; }
     if (t.dataset.delpista) { snapshot(); const id = t.dataset.delpista; S.settings.customPistas = customPistas().filter(c => c.id !== id); for (const c of S.classes) for (const st2 of c.students) if (st2.flags) delete st2.flags[id]; commit(); return; }

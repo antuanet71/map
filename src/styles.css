@@ -712,3 +712,17 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .xhandle svg,.xdel svg,.xrot svg,.group.gs-1 .xhandle svg{width:14px;height:14px}
 .smail{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .smail code{font:600 14px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--surface-2,#f3efe8);padding:9px 12px;border-radius:10px;user-select:all}
+
+/* tu opinión */
+.fstars{display:flex;gap:6px;margin:6px 0 14px}
+.fstar{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:none;border:0;cursor:pointer}
+.fstar svg{width:32px;height:32px;fill:none;stroke:#e0a12b;stroke-width:1.6;stroke-linejoin:round;transition:transform .12s}
+.fstar:hover svg{transform:scale(1.12)}
+.fstar.on svg{fill:#f2b53a;stroke:#e0a12b}
+.fcard #fAlt{margin-top:12px}
+.fpref{margin:10px 0 0;font-size:13px;color:var(--muted)}
+/* pie del panel: siempre cabe (botones compactos; si no, en dos líneas) */
+.pfoot{flex-wrap:wrap;gap:6px}
+.pfoot .pill{padding-left:12px;padding-right:12px;white-space:nowrap}
+.pfoot .spacer{flex:1 1 0;min-width:0}
+.pfoot .pfl{display:none}

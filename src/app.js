@@ -1266,6 +1266,37 @@ function openSample() {
   });
 }
 
+/* ---------------- tu opinión ----------------
+   La app no envía nada: solo prepara el correo (o deja copiar el texto y la dirección). */
+function openFeedback() {
+  let stars = 0;
+  const star = i => `<button class="fstar" data-st="${i}" title="${i} de 5" aria-label="${i} estrellas"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>`;
+  modal(`<h3>Tu opinión</h3><p>Cuéntame qué te ha parecido o qué mejorarías. No escribas tu nombre ni datos personales, ni nombres de alumnos.</p>
+    <div class="fstars" id="fStars">${[1, 2, 3, 4, 5].map(star).join('')}</div>
+    <label class="f">Comentario (opcional)<textarea class="txt" id="fText" rows="4"></textarea></label>
+    <div id="fAlt" hidden><p class="help">¿No se ha abierto tu correo? Copia el texto y envíalo desde tu correo a esta dirección:</p>
+      <div class="smail"><code id="fAddr">${esc(SAMPLE_EMAIL)}</code><button class="pill" id="fCopyA">Copiar la dirección</button><button class="pill" id="fCopyT">Copiar el texto</button></div></div>
+    <div class="mactions"><span class="gpriv">${ICON.lock || ''}La app no envía nada: se abre tu correo</span><span class="spacer"></span><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="fSend">Enviar</button></div>
+    <p class="fpref">¿Prefieres escribirme? <b>${esc(SAMPLE_EMAIL)}</b></p>`, card => {
+    card.classList.add('fcard');
+    const paint = () => $$('.fstar', card).forEach(b => b.classList.toggle('on', +b.dataset.st <= stars));
+    card.querySelector('#fStars').onclick = e => { const b = e.target.closest('.fstar'); if (b) { stars = +b.dataset.st; paint(); } };
+    const text = () => `Valoración: ${stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) + ` (${stars}/5)` : 'sin estrellas'}\n\n${card.querySelector('#fText').value.trim() || '(sin comentario)'}\n\n— Enviado desde Mapa de aula`;
+    const copy = async (str, btn, label) => {
+      let ok = false; try { await navigator.clipboard.writeText(str); ok = true; } catch { }
+      if (!ok) { const ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch { } ta.parentNode.removeChild(ta); }
+      btn.textContent = ok ? '✓ Copiado' : 'No he podido copiarlo'; setTimeout(() => btn.textContent = label, 2500);
+    };
+    card.querySelector('#fCopyA').onclick = e => copy(SAMPLE_EMAIL, e.currentTarget, 'Copiar la dirección');
+    card.querySelector('#fCopyT').onclick = e => copy(text(), e.currentTarget, 'Copiar el texto');
+    card.querySelector('#fSend').onclick = () => {
+      if (!stars && !card.querySelector('#fText').value.trim()) return toast('Pon unas estrellas o escribe algo 🙂', 'warn');
+      location.href = `mailto:${SAMPLE_EMAIL}?subject=${encodeURIComponent('Mi opinión sobre Mapa de aula')}&body=${encodeURIComponent(text())}`;
+      card.querySelector('#fAlt').hidden = false;   // por si no hay app de correo
+    };
+  });
+}
+
 /* ---------------- orla de Educamos ---------------- */
 function openOrlaGuide() {
   const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
@@ -1795,7 +1826,7 @@ function designHTML() {
     ${n && total !== n ? `<button class="linkbtn fitbtn" id="fitSeats">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
-    <div class="pfoot"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
+    <div class="pfoot"><button class="pill ghost" data-stab="list" title="Volver a Alumnos">←<span class="pfl"> Alumnos</span></button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
 }
 
 function openSettings() {
@@ -1805,9 +1836,10 @@ function openSettings() {
     <div class="lbl">Fotos</div><div class="seg"><button class="${st.shape !== 'circle' ? 'on' : ''}" data-shape="sq">Cuadradas</button><button class="${st.shape === 'circle' ? 'on' : ''}" data-shape="circle">Redondas</button></div>
     <div class="row zoomrow"><span class="sub">Zoom</span><input type="range" id="zoom" min="1" max="1.8" step="0.05" value="${st.zoom || 1}"><b id="zoomv">${Math.round((st.zoom || 1) * 100)}%</b></div>
     <div class="note">${ICON.lock}<span>Todo se queda en este ordenador.</span></div></div>
-    <div class="mactions"><span class="spacer"></span><button class="pill primary" data-close>Listo</button></div>`, card => {
+    <div class="mactions"><button class="pill ghost" id="sFeedback">★ Tu opinión</button><span class="spacer"></span><button class="pill primary" data-close>Listo</button></div>`, card => {
     card.addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) return;
+      if (t.id === 'sFeedback') return openFeedback();
       if (t.dataset.accent) S.settings.accent = t.dataset.accent;
       else if (t.dataset.size) S.settings.size = t.dataset.size;
       else if (t.dataset.shape) S.settings.shape = t.dataset.shape;
@@ -1833,7 +1865,8 @@ function themeHTML() {
     <button class="pill" id="addPista">${ICON.plus}Nueva pista</button>
     <label class="switch">Mostrar pistas y avisos<input type="checkbox" id="showTags"${st.showTags ? ' checked' : ''}></label>
   <p class="help">Apágalas antes de proyectar el mapa en clase: los puntos de colores desaparecen y nadie ve nada.</p></div>
-  <div class="block"><h4>Privacidad</h4><div class="note">${ICON.lock}<span>Todo se guarda solo en este navegador de este ordenador. La aplicación tiene bloqueada cualquier conexión a internet, así que ningún dato ni foto puede salir de aquí.</span></div></div>`;
+  <div class="block"><h4>Privacidad</h4><div class="note">${ICON.lock}<span>Todo se guarda solo en este navegador de este ordenador. La aplicación tiene bloqueada cualquier conexión a internet, así que ningún dato ni foto puede salir de aquí.</span></div></div>
+  <div class="block"><h4>Tu opinión</h4><p class="help">¿Qué te parece la app? ¿Qué mejorarías?</p><button class="pill" id="openFeedback">★ Dar mi opinión</button></div>`;
 }
 
 const openSec = { tags: true, pairs: false, hist: false };
@@ -2231,6 +2264,7 @@ function bindUI() {
     if (t.dataset.addx) return addExtraUI(+t.dataset.addx);
     if (t.dataset.stab) return;
     if (t.dataset.shape) { S.settings.shape = t.dataset.shape; commit(); return renderDrawer(); }
+    if (t.id === 'openFeedback') return openFeedback();
     if (t.id === 'unrot') { snapshot(); delete arr().layout.rot; return commit(); }
     if (t.id === 'addPista') { snapshot(); S.settings.customPistas = [...customPistas(), { id: uid(), label: 'Nueva pista', color: '#e58fb6' }]; commit(); renderBrushbar(); setTimeout(() => { const ins = $$('.plabel'); const last = ins[ins.length - 1]; last && (last.focus(), last.select()); }, 30); return; }
     if (t.dataset.delpista) { snapshot(); const id = t.dataset.delpista; S.settings.customPistas = customPistas().filter(c => c.id !== id); for (const c of S.classes) for (const st2 of c.students) if (st2.flags) delete st2.flags[id]; commit(); return; }
