@@ -5,3 +5,5 @@ Options -Indexes
     Require all denied
   </FilesMatch>
 </IfModule>
+
+AddType application/manifest+json .webmanifest
