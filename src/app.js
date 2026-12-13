@@ -1741,7 +1741,7 @@ function bindZoom() {
 function renderRoomTools() {
   const n = Object.values(arr().seats).filter(Boolean).length;
   $('#roomTools').innerHTML = `<div class="zoomctl"><button id="zOut" title="Alejar">−</button><button id="zFit" title="Ver el aula entera">${Math.round(viewZoom * 100)}%</button><button id="zIn" title="Acercar">+</button></div>`
-    + (n ? `<button class="pill" id="allBack" title="Devuelve a todos los alumnos a la lista">${ICON.upall}Todos a la lista</button>` : '');
+    + `<button class="pill" id="allBack" title="${n ? 'Devuelve a todos los alumnos a la lista' : 'Ahora mismo no hay nadie sentado'}"${n ? '' : ' disabled'}>${ICON.upall}Todos a la lista</button>`;
 }
 function allToList() {
   const a = arr(); if (!Object.values(a.seats).some(Boolean)) return;
