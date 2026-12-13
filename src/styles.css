@@ -704,3 +704,9 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .group.gs-1 .xhandle{top:auto;bottom:-11px;left:-11px;width:26px;height:26px}
 .group.gs-1 .xhandle svg{width:15px;height:15px}
 .roomtools #allBack:disabled{opacity:.45;cursor:default}
+/* más dentro de la mesa */
+.xhandle,.xdel,.xrot{width:24px;height:24px}
+.xhandle,.group.gs-1 .xhandle{bottom:3px;left:8px;width:24px;height:24px}
+.xdel{bottom:3px}
+.xrot{bottom:3px;right:8px}
+.xhandle svg,.xdel svg,.xrot svg,.group.gs-1 .xhandle svg{width:14px;height:14px}

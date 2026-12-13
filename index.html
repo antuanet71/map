@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hnpHAZao+zDPEQ6tngUepJJfPKzjwUvkf8J6BpJZxig='; style-src 'sha256-wdRYgAMSXTL2SYrn8aLjQjzX4X47Dx3h3tFSyKDc2Bg='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hnpHAZao+zDPEQ6tngUepJJfPKzjwUvkf8J6BpJZxig='; style-src 'sha256-y4VPKdspPf6WOamlY38PbsYKZ+bjcf5LsCoiOsbyYi4='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -716,6 +716,12 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .group.gs-1 .xhandle{top:auto;bottom:-11px;left:-11px;width:26px;height:26px}
 .group.gs-1 .xhandle svg{width:15px;height:15px}
 .roomtools #allBack:disabled{opacity:.45;cursor:default}
+/* más dentro de la mesa */
+.xhandle,.xdel,.xrot{width:24px;height:24px}
+.xhandle,.group.gs-1 .xhandle{bottom:3px;left:8px;width:24px;height:24px}
+.xdel{bottom:3px}
+.xrot{bottom:3px;right:8px}
+.xhandle svg,.xdel svg,.xrot svg,.group.gs-1 .xhandle svg{width:14px;height:14px}
 </style>
 </head>
 <body>
