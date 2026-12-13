@@ -1,6 +1,6 @@
 import hashlib, base64, pathlib, sys
 src = pathlib.Path(sys.argv[1]); out = pathlib.Path(sys.argv[2])
-html = (src/'index.html').read_text(); css = (src/'styles.css').read_text(); js = (src/'orla.js').read_text() + '\n' + (src/'frame.js').read_text() + '\n' + (src/'toons.js').read_text() + '\n' + (src/'app.js').read_text()
+html = (src/'index.html').read_text(); css = (src/'styles.css').read_text(); js = (src/'orla.js').read_text() + '\n' + (src/'frame.js').read_text() + '\n' + (src/'demo-photos.js').read_text() + '\n' + (src/'app.js').read_text()
 for im in sorted((src/'img').glob('*.webp')):
     js = js.replace('__IMG_' + im.stem + '__', 'data:image/webp;base64,' + base64.b64encode(im.read_bytes()).decode())
 h = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"

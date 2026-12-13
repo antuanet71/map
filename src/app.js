@@ -127,7 +127,7 @@ function newClass(name, names = []) {
 }
 function newStudent(name) { return { id: uid(), name: name.trim(), learn: '', coexist: '', distrae: false, notes: '' }; }
 
-const DEMO_NAMES = ['Lucía García', 'Hugo Martínez', 'Martina López', 'Mateo Sánchez', 'Sofía Pérez', 'Leo Gómez', 'Valeria Fernández', 'Daniel Ruiz', 'Paula Díaz', 'Álvaro Moreno', 'Julia Álvarez', 'Manuel Romero', 'Emma Navarro', 'Pablo Torres', 'Carla Domínguez', 'Adrián Vázquez', 'Alba Ramos', 'Diego Gil', 'Noa Serrano', 'Marcos Blanco', 'Irene Molina', 'Bruno Castro', 'Lola Ortega', 'Iker Rubio'];
+const DEMO_NAMES = ['Gretchen Bennett', 'LingLing Bouvier', 'Vanessa Doofenshmirtz', 'Rod Flanders', 'Todd Flanders', 'Ferb Fletcher', 'Candace Flynn', 'Phineas Flynn', 'Isabella Garcia-Shapiro', 'Stacy Hirano', 'Calvin Hobbes', 'John Johnny', 'Jeremy Johnson', 'Jessica Lovejoy', 'Sherri Mackleberry', 'Terri Mackleberry', 'Nelson Muntz', 'Poonam Nahasapeema', 'Janey Powell', 'Martin Prince', 'Lisa Simpson', 'Bart Simpson', 'Samantha Stanky', 'Adyson Sweetwater', 'Allison Taylor', 'Baljeet Tjinder', 'Milhouse Van Houten', 'Buford Van Stomm', 'Alex Whitney', 'Ralph Wiggum'];
 function demoState() {
   const names = DEMO_NAMES;
   const c = newClass('Clase de ejemplo', names);
@@ -140,12 +140,12 @@ function demoState() {
     { id: uid(), a: st[7].id, b: st[13].id, reason: 'Hablan mucho' },
     { id: uid(), a: st[3].id, b: st[21].id, reason: 'Pierden el tiempo' },
   ];
-  const L = defaultLayout();
+  const L = defaultLayout(); L.groups = 15;
   const sep = newArrangement('Septiembre', L);
   sep.createdAt = Date.now() - 86400000 * 85;
   st.forEach((s, i) => { sep.seats[`${Math.floor(i / 2)}-${i % 2}`] = s.id; });
   const nov = newArrangement('Noviembre', L);
-  const order = [4, 9, 0, 15, 11, 2, 18, 3, 6, 22, 1, 19, 12, 8, 23, 17];
+  const order = [4, 9, 0, 15, 11, 2, 18, 3, 6, 22, 1, 19, 12, 8, 23, 17, 26, 13, 28, 5, 24, 10];
   order.forEach((si, k) => { nov.seats[`${Math.floor(k / 2)}-${k % 2}`] = st[si].id; });
   c.arrangements = [sep, nov];
   c.currentArrangementId = nov.id;
@@ -293,7 +293,12 @@ function avatarHTML(s, extraDots = true) {
 }
 function photoFor(s) { return photos.get(nameKey(s.name)) || (s.photo && photos.get(photoKey(s.photo))) || demoToon(s); }
 // en la clase de ejemplo, cada alumno lleva su retrato ilustrado
-function demoToon(s) { const c = cls(); if (!c || !c.demo) return null; const i = DEMO_NAMES.indexOf(s.name); return i < 0 ? null : toonPhoto(i); }
+const demoPhotoCache = new Map();
+function demoToon(s) {
+  const c = cls(); if (!c || !c.demo) return null; const i = DEMO_NAMES.indexOf(s.name); if (i < 0 || !DEMO_PHOTOS[i]) return null;
+  if (!demoPhotoCache.has(i)) demoPhotoCache.set(i, { url: DEMO_PHOTOS[i] });
+  return demoPhotoCache.get(i);
+}
 function paintHues(root) {
   $$('[data-hue]', root).forEach(el => {
     el.style.setProperty('--h', el.dataset.hue);
@@ -701,7 +706,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla de Educamos</b><span>PDF con fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
+  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF</b><span>Educamos u otra: fotos y nombres</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button><button class="howto subtle" data-sample>¿Usas otra plataforma? Ayúdame a añadirla</button></div>`;
   else {
@@ -1033,7 +1038,7 @@ function drawWizard() {
     foot = `<button class="pill ghost" id="wcancel">Cancelar</button><span class="spacer"></span><button class="pill primary" id="wnext">Siguiente</button>`;
   } else if (st === 2) {
     body = `<h3>Tus alumnos</h3><p>${n ? `Ya tienes <b>${n} alumnos</b>. Puedes añadir más o seguir.` : 'Elige cómo traerlos. Nada sale de este ordenador.'}</p>
-      <button class="bigopt" id="wOrla">${ICON.file}<div><b>Orla de Educamos (PDF)</b><span>Saco las fotos, los nombres y la clase de una vez.</span></div></button>
+      <button class="bigopt" id="wOrla">${ICON.file}<div><b>Orla en PDF</b><span>Saco las fotos, los nombres y la clase de una vez.</span></div></button>
       <button class="bigopt" id="wFolder">${ICON.camera}<div><b>Carpeta de fotos</b><span>Cada foto con el nombre del alumno: «Lucía García.jpg».</span></div></button>
       <details class="bigopt pastebox"${n ? '' : ''}><summary>${ICON.plus}<div><b>Pegar la lista</b><span>Un alumno por línea, sin fotos.</span></div></summary>
         <textarea class="txt" id="wnames" rows="6" placeholder="Lucía García&#10;Hugo Martínez&#10;…"></textarea><button class="pill" id="wPaste">Añadir a la clase</button></details>`;
@@ -1137,7 +1142,7 @@ function placeTip() {
 function openHelp() {
   const item = (ic, t, d) => `<div class="hitem"><span class="hic">${ICON[ic] || ''}</span><div><b>${t}</b><p>${d}</p></div></div>`;
   modal(`<h3>Cómo funciona</h3><div class="help-list">
-    ${item('camera', '1 · Alumnos', 'Sube la orla PDF de Educamos, una carpeta de fotos («Lucía García.jpg») o escribe la lista. Pongo las mesas justas para todos.')}
+    ${item('camera', '1 · Alumnos', 'Sube la orla en PDF (Educamos u otra), una carpeta de fotos («Lucía García.jpg») o escribe la lista. Pongo las mesas justas para todos.')}
     ${item('layout', '2 · Aula', 'Forma (alargada, cuadrada o ancha), mesas de 2, 4 o 5, en filas o en espiga. Añade mesas individuales, dobles o triples y arrástralas donde quieras. Arrastra la puerta y la mesa del profesor; toca una pared para las ventanas.')}
     ${item('seat', 'Colocar', 'Un clic en el alumno y otro en su sitio. Doble clic abre su ficha. ✨ Colocar propone una distribución. «Todos a la lista» levanta a toda la clase.')}
     ${item('brush', '3 · Pistas', 'Elige una pista y toca a los alumnos. En «Editar» cambias nombres y colores o creas pistas nuevas. El ojo las oculta antes de proyectar.')}
@@ -1277,8 +1282,8 @@ async function importOrla(file) {
   toast('Leyendo la orla…');
   let data;
   try { data = await parseOrlaPDF(new Uint8Array(await file.arrayBuffer())); }
-  catch (e) { console.warn(e); return toast('No he podido leer ese PDF. ¿Es la orla que genera Educamos?', 'warn'); }
-  if (!data.students.length) return toast('No he encontrado alumnos con foto en ese PDF. ¿Es la orla de Educamos?', 'warn');
+  catch (e) { console.warn(e); return toast('No he podido leer ese PDF. ¿Es una orla con fotos y nombres?', 'warn'); }
+  if (!data.students.length) return toast('No he encontrado alumnos con foto en ese PDF. Si es la orla de tu plataforma, ayúdame a añadirla desde «¿Usas otra plataforma?».', 'warn');
   const rows = await Promise.all(data.students.map(async s => {
     const sp = splitOrlaName(s.name);
     const f = new File([s.jpeg], `orla-${s.num ?? ''}-${s.name}.jpg`, { type: 'image/jpeg', lastModified: 1 });
@@ -1290,7 +1295,7 @@ async function importOrla(file) {
   let target = c0.demo || c0.students.length ? 'new' : 'current';
   const demoExists = S.classes.some(c => c.demo);
   const groups = [...new Set(rows.map(r => r.group).filter(Boolean))];
-  modal(`<h3>Orla de Educamos</h3>
+  modal(`<h3>Orla de la clase</h3>
     <p>He encontrado <b>${rows.length} alumnos</b> con su foto${data.clase ? ` en «${esc(data.clase)}»` : ''}${data.curso ? ` (${esc(data.curso)})` : ''}${groups.length > 1 ? `, de los grupos ${groups.map(esc).join(' y ')}` : ''}. Revisa los nombres si quieres y listo.</p>
     <div class="note">${ICON.lock}<span>El PDF se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio. Solo guardo las fotos reducidas en este ordenador.</span></div>
     <div class="fields">
@@ -1415,7 +1420,7 @@ function openNewClass(first) {
     <div class="fields"><label class="f">Nombre de la clase<input class="txt" id="cname" placeholder="Ej.: 3º B" autofocus></label>
     <label class="f">O pega los alumnos, uno por línea (opcional)<textarea class="txt" id="names" rows="7" placeholder="Lucía García&#10;Hugo Martínez&#10;…"></textarea></label>
     ${demoExists ? `<label class="switch">Borrar la clase de ejemplo<input type="checkbox" id="rmdemo" checked></label>` : ''}</div>
-    <button class="orlabtn" id="fromOrla">${ICON.file}<div><b>¿Usas Educamos? Sube la orla en PDF</b><span>Saco las fotos, los nombres y la clase. El PDF no sale de tu ordenador.</span></div></button>
+    <button class="orlabtn" id="fromOrla">${ICON.file}<div><b>Sube la orla en PDF</b><span>Saco las fotos, los nombres y la clase. El PDF no sale de tu ordenador.</span></div></button>
     <div class="mactions"><button class="pill ghost" data-close>Cancelar</button><button class="pill" id="fromPhotos">${ICON.camera}Crear desde fotos</button><button class="pill primary" id="ok">Crear clase</button></div>`, card => {
     card.querySelector('#fromOrla').onclick = () => { closeModal(); pickOrla(); };
     card.querySelector('#fromPhotos').onclick = () => {
@@ -1535,7 +1540,7 @@ function openPhotosModal() {
       ${noPhoto.length ? `<div><div class="sub">Sin foto:</div><div class="chips">${noPhoto.slice(0, 30).map(s => `<span class="chip">${esc(s.name)}</span>`).join('')}</div></div>` : ''}
       ${orphan.length ? `<div><div class="sub">Fotos sin alumno en esta clase (${orphan.length}):</div><div class="chips">${orphan.slice(0, 30).map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div></div>` : ''}
     </div>` : '<div class="fields"></div>'}
-    <button class="orlabtn" id="fromOrla">${ICON.file}<div><b>¿Usas Educamos? Sube la orla en PDF</b><span>Saco las fotos, los nombres y la clase. El PDF no sale de tu ordenador.</span></div></button>
+    <button class="orlabtn" id="fromOrla">${ICON.file}<div><b>Sube la orla en PDF</b><span>Saco las fotos, los nombres y la clase. El PDF no sale de tu ordenador.</span></div></button>
     <div class="mactions"><button class="pill ghost" data-close>Cerrar</button>
     ${orphan.length ? `<button class="pill" id="addOrph">${ICON.plus}Crear ${orphan.length} alumnos desde las fotos</button>` : ''}
     <button class="pill primary" id="pick">${ICON.camera}${loaded ? 'Cambiar carpeta' : 'Elegir carpeta'}</button></div>`, card => {
@@ -2276,6 +2281,8 @@ function setLayout(patch) {
 async function boot() {
   try { await DB.open(); S = await DB.get('state'); } catch { toast('Este navegador no permite guardar. Los cambios se perderán al cerrar.', 'warn'); }
   if (!S) { S = demoState(); save(); }
+  // la clase de ejemplo se renueva si es de una versión anterior (otros alumnos de muestra)
+  { const i = S.classes.findIndex(c => c.demo); if (i >= 0 && S.classes[i].students[0]?.name !== DEMO_NAMES[0]) { const fresh = demoState().classes.find(c => c.demo); if (S.currentClassId === S.classes[i].id) S.currentClassId = fresh.id; S.classes[i] = fresh; save(); } }
   try { navigator.storage?.persist?.(); } catch { }
   bindUI();
   await loadOrlaPhotos();

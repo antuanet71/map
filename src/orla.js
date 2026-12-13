@@ -28,7 +28,7 @@ async function parseOrlaPDF(u8, opts = {}) {
     let end = bin.indexOf('endobj', start); if (end < 0) end = bin.length;
     objs.set(+m[1], { start, end });
   }
-  const body = id => { const o = objs.get(id); return o ? bin.slice(o.start, o.end) : ''; };
+  const body = id => { const o = objs.get(id); return o ? (o.str ?? bin.slice(o.start, o.end)) : ''; };
   const dictOf = id => { const b = body(id); const i = b.indexOf('stream'); return i >= 0 ? b.slice(0, i) : b; };
   const ref = (d, key) => { const r = new RegExp('/' + key + '\\s+(\\d+)\\s+\\d+\\s+R').exec(d); return r ? +r[1] : null; };
   const num = (d, key) => {
@@ -36,7 +36,7 @@ async function parseOrlaPDF(u8, opts = {}) {
     return r[2] ? +(/^\s*(\d+)/.exec(body(+r[1])) || [])[1] : +r[1];
   };
   const rawStream = id => {
-    const o = objs.get(id); if (!o) return null;
+    const o = objs.get(id); if (!o || o.str !== undefined) return null;
     const b = bin.slice(o.start, o.end); const i = b.search(/stream\r?\n/); if (i < 0) return null;
     const s0 = o.start + i + (b[i + 6] === '\r' ? 8 : 7);
     const len = num(b.slice(0, i), 'Length');
@@ -51,12 +51,24 @@ async function parseOrlaPDF(u8, opts = {}) {
   // dict inline o referencia: devuelve el texto del diccionario de /Key
   const subDict = (d, key) => {
     const r = new RegExp('/' + key + '\\s*(<<|\\d+\\s+\\d+\\s+R)').exec(d); if (!r) return '';
-    if (r[1] !== '<<') return dictOf(+r[1]);
+    if (r[1] !== '<<') return dictOf(parseInt(r[1], 10));
     let i = r.index + r[0].length, depth = 1; const st = i;
     while (i < d.length && depth) { if (d.startsWith('<<', i)) { depth++; i += 2; } else if (d.startsWith('>>', i)) { depth--; i += 2; } else i++; }
     return d.slice(st, i - 2);
   };
   const entries = d => { const out = {}; const r = /\/([^\s/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g; let x; while ((x = r.exec(d))) out[x[1]] = +x[2]; return out; };
+
+  for (const id of [...objs.keys()]) {
+    const d = dictOf(id); if (!/\/Type\s*\/ObjStm/.test(d)) continue;
+    try {
+      const data = await stream(id), n = num(d, 'N') || 0, first = num(d, 'First') || 0;
+      const nums = data.slice(0, first).trim().split(/\s+/).map(Number);
+      for (let k = 0; k < n; k++) {
+        const on = nums[2 * k], off = nums[2 * k + 1], next = k + 1 < n ? nums[2 * k + 3] : data.length - first;
+        if (!objs.has(on)) objs.set(on, { str: data.slice(first + off, first + next) });
+      }
+    } catch { }
+  }
 
   // tablas de caracteres (ToUnicode)
   const fontCache = new Map();
@@ -90,6 +102,8 @@ async function parseOrlaPDF(u8, opts = {}) {
     return s;
   };
 
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  const pt = (x, y, M) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
   // páginas
   const pages = [...objs.keys()].filter(id => /\/Type\s*\/Page\b(?!s)/.test(dictOf(id))).sort((a, b) => a - b);
   const result = { students: [], header: [] };
@@ -97,19 +111,18 @@ async function parseOrlaPDF(u8, opts = {}) {
     const pd = dictOf(pid);
     let res = subDict(pd, 'Resources');
     if (!res) { const par = ref(pd, 'Parent'); if (par) res = subDict(dictOf(par), 'Resources'); }
-    const fonts = entries(subDict(res, 'Font')), xobj = entries(subDict(res, 'XObject'));
-    const fontObjs = {}; for (const [k, id] of Object.entries(fonts)) fontObjs[k] = await loadFont(id);
     let contentIds = [];
     const ca = /\/Contents\s*\[([^\]]*)\]/.exec(pd);
     if (ca) contentIds = [...ca[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(x => +x[1]); else { const c = ref(pd, 'Contents'); if (c) contentIds = [c]; }
     let content = ''; for (const c of contentIds) content += (await stream(c)) + '\n';
 
-    // intérprete de contenido (solo lo necesario)
+    // intérprete de contenido (solo lo necesario); los formularios (Form XObjects) se recorren por dentro
     const runs = [], imgs = [];
-    let fsize = 0, ctm = [1, 0, 0, 1, 0, 0], clip = null, clipId = 0, lastRect = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
+    const fontsFor = async r => { const out = {}; for (const [k, id] of Object.entries(entries(subDict(r, 'Font')))) out[k] = await loadFont(id); return out; };
+    const interp = async (content, res, ctm0, depth) => {
+    const fontObjs = await fontsFor(res), xobj = entries(subDict(res, 'XObject'));
+    let fsize = 0, ctm = ctm0, clip = null, clipId = 0, lastRect = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
     const stack = [];
-    const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
-    const pt = (x, y, M) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
     const ops = [];
     const tok = /\s*(?:(\/[^\s/<>\[\]()%{}]*)|(\((?:\\[\s\S]|[^\\)])*\))|(<<|>>)|(<[0-9a-fA-F\s]*>)|(\[|\])|([-+]?\d*\.?\d+)|([A-Za-z'"*0-9]+)|(%[^\n]*)|([\s\S]))/y;
     // las cadenas (…) pueden llevar paréntesis anidados: se tratan aparte
@@ -169,7 +182,13 @@ async function parseOrlaPDF(u8, opts = {}) {
           }
           case 'Do': {
             const name = a[a.length - 1]?.n, id = xobj[name]; if (!id) break;
-            const d = dictOf(id); if (!/\/Subtype\s*\/Image/.test(d)) break;
+            const d = dictOf(id);
+            if (/\/Subtype\s*\/Form/.test(d) && depth < 6) {
+              const mm = /\/Matrix\s*\[([^\]]*)\]/.exec(d), M = mm ? mm[1].trim().split(/\s+/).map(Number) : [1, 0, 0, 1, 0, 0];
+              await interp(await stream(id), subDict(d, 'Resources') || res, mul(M, ctm), depth + 1);
+              break;
+            }
+            if (!/\/Subtype\s*\/Image/.test(d)) break;
             const p0 = pt(0, 0, ctm), p1 = pt(1, 1, ctm);
             imgs.push({ id, d, x0: Math.min(p0[0], p1[0]), y0: Math.min(p0[1], p1[1]), x1: Math.max(p0[0], p1[0]), y1: Math.max(p0[1], p1[1]) });
             break;
@@ -190,6 +209,9 @@ async function parseOrlaPDF(u8, opts = {}) {
         text: runs.map(r => ({ s: r.s, x: r2(r.x), y: r2(r.y), font: r.font, size: r.size, rot: r.rot, clip: r.clip ? [r2(r.clip.x0), r2(r.clip.y0), r2(r.clip.x1), r2(r.clip.y1)] : null }))
       });
     }
+    };
+    await interp(content, res, [1, 0, 0, 1, 0, 0], 0);
+
     // agrupa el texto por recorte (cada bloque de nombre tiene el suyo) y lo ordena por líneas
     const blocks = new Map();
     for (const r of runs) { if (r.rot) continue; const k = r.clipId || ('y' + Math.round(r.y)); if (!blocks.has(k)) blocks.set(k, { clip: r.clip, runs: [] }); blocks.get(k).runs.push(r); }
@@ -205,6 +227,7 @@ async function parseOrlaPDF(u8, opts = {}) {
     });
 
     // cada foto con el bloque de texto que tiene justo debajo
+    const before = result.students.length;
     const photosOnPage = imgs.filter(im => /DCTDecode/.test(im.d) && (im.y1 - im.y0) > (im.x1 - im.x0) * 0.9);
     for (const im of photosOnPage.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0)) {
       const cx = (im.x0 + im.x1) / 2, h = im.y1 - im.y0;
@@ -227,10 +250,39 @@ async function parseOrlaPDF(u8, opts = {}) {
       if (!name) continue;
       result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice() });
     }
-    for (const b of blockList) if (!b.used) result.header.push(...b.lines);
+    const photosAll = photosOnPage;
+    const viaBlocks = result.students.length - before;
+    if (viaBlocks < photosAll.length * 0.6) {
+      // otras plataformas: el nombre es el texto que hay justo debajo (o encima) de cada foto, en su columna
+      result.students.length = before;
+      const used = new Set();
+      const textNear = (im, below) => {
+        const w = im.x1 - im.x0, h = im.y1 - im.y0;
+        const c = runs.filter(r => !r.rot && !used.has(r) && r.x >= im.x0 - w * 0.25 && r.x <= im.x1 - w * 0.1
+          && (below ? r.y < im.y0 && r.y > im.y0 - h * 0.55 : r.y > im.y1 && r.y < im.y1 + h * 0.3));
+        const lines = [];
+        for (const r of c.sort((p, q) => q.y - p.y || p.x - q.x)) { const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5); if (ln) ln.r.push(r); else lines.push({ y: r.y, r: [r] }); }
+        return { runs: c, text: lines.map(l => l.r.sort((p, q) => p.x - q.x).map(r => r.s).join('')).join(' ') };
+      };
+      for (const im of photosAll.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0)) {
+        let t = textNear(im, true); if (!t.text.trim()) t = textNear(im, false);
+        if (!t.text.trim()) continue;
+        t.runs.forEach(r => used.add(r));
+        const raw = rawStream(im.id); if (!raw) continue;
+        const txt = t.text.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
+        const mm = /^\s*(\d+)\s*[.)\-ºª]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
+        const name = (mm[2] || txt).replace(/,\s*$/, '').replace(/\.$/, '').trim();
+        if (name) result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice() });
+      }
+      const lines = [];
+      for (const r of runs.filter(r => !r.rot && !used.has(r)).sort((p, q) => q.y - p.y || p.x - q.x)) { const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5 && Math.abs(l.x1 - r.x) < 60); if (ln) { ln.r.push(r); ln.x1 = r.x + 40; } else lines.push({ y: r.y, x1: r.x + 40, r: [r] }); }
+      result.header.push(...lines.map(l => l.r.map(r => r.s).join('').replace(/\s+/g, ' ').trim()).filter(Boolean));
+    } else for (const b of blockList) if (!b.used) result.header.push(...b.lines);
   }
   const hv = key => { for (const l of result.header) { const x = new RegExp('^\\s*' + key + '\\s*:\\s*(.+)$', 'i').exec(l); if (x) return x[1].trim(); } return ''; };
   result.clase = hv('Clase'); result.materia = hv('Materia'); result.curso = hv('Curso escolar') || hv('Curso');
+  // otras orlas sin «Clase:» → la línea de cabecera que parezca un curso (3ºA ESO, 5º Primaria…)
+  if (!result.clase) result.clase = result.header.find(l => /(\d\s*[ºª°]|\bESO\b|Bachiller|Primaria|Infantil|\bFP\b|\bcurso\b)/i.test(l) && l.length < 40) || '';
   if (opts.trace) {
     result.info = { version: bin.slice(5, 8), pages: pages.length, objects: objs.size };
     for (const k of ['Producer', 'Creator']) { const x = new RegExp('/' + k + '\\s*\\(([^)]{0,80})').exec(bin); if (x) result.info[k.toLowerCase()] = x[1]; }
