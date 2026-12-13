@@ -31,7 +31,7 @@ Elige una de las dos formas. En las dos, cambia `nombre-app` por un nombre corto
 
 **A) Si la app es solo HTML.** Pega esta línea dentro del `<body>` de su página:
 ```html
-<img src="/apps/stats/c.php?app=nombre-app" alt="" width="1" height="1" style="position:absolute;opacity:0">
+<img src="/apps/stats/visita.php?app=nombre-app" alt="" width="1" height="1" style="position:absolute;opacity:0">
 ```
 Si la app tiene una línea de seguridad *Content-Security-Policy* con `img-src`, esa línea tiene que permitir `'self'`.
 

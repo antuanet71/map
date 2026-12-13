@@ -1,6 +1,6 @@
 <?php
 /* Contador por imagen, para apps que son solo HTML (sin PHP).
-   En el HTML de la app:  <img src="/apps/stats/c.php?app=nombre-de-la-app" alt="" width="1" height="1" style="position:absolute;opacity:0">
+   En el HTML de la app:  <img src="/apps/stats/visita.php?app=nombre-de-la-app" alt="" width="1" height="1" style="position:absolute;opacity:0">
    Devuelve un GIF transparente de 1×1. No guarda IP ni cookies. */
 declare(strict_types=1);
 require __DIR__ . '/contador.php';
