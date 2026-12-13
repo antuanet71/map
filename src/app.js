@@ -1278,6 +1278,16 @@ function splitOrlaName(n) {
   if (part) { first = first.slice(0, part.index).trim(); last = part[1].toLowerCase() + ' ' + last; }
   return { first, last };
 }
+/* la foto de la orla viene entera pero en el PDF solo se ve una parte (círculo, marco): se recorta esa parte */
+async function cropOrlaPhoto(blob, c) {
+  const bmp = await createImageBitmap(blob);
+  const sx = c.x * bmp.width, sy = c.y * bmp.height, sw = c.w * bmp.width, sh = c.h * bmp.height;
+  const k = Math.min(1, 600 / Math.max(sw, sh));
+  const cv = document.createElement('canvas'); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  bmp.close?.();
+  return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+}
 async function importOrla(file) {
   toast('Leyendo la orla…');
   let data;
@@ -1297,7 +1307,9 @@ async function importOrla(file) {
   if (!data.students.length) return toast('No he encontrado alumnos con foto en ese PDF. Si es la orla de tu plataforma, ayúdame a añadirla desde «¿Usas otra plataforma?».', 'warn');
   const rows = await Promise.all(data.students.map(async s => {
     const sp = splitOrlaName(s.name);
-    const f = new File([s.jpeg], `orla-${s.num ?? ''}-${s.name || 'foto'}.jpg`, { type: 'image/jpeg', lastModified: 1 });
+    let jpeg = s.jpeg;
+    if (s.crop) try { jpeg = await cropOrlaPhoto(new Blob([s.jpeg], { type: 'image/jpeg' }), s.crop); } catch (e) { console.warn(e); }
+    const f = new File([jpeg], `orla-${s.num ?? ''}-${s.name || 'foto'}.jpg`, { type: 'image/jpeg', lastModified: 1 });
     let url = ''; try { url = URL.createObjectURL(await makeThumb(f)); } catch { }
     return { ...sp, group: s.group, num: s.num, file: f, url, on: true };
   }));
@@ -1366,11 +1378,15 @@ async function importOrla(file) {
         S.classes.push(c); S.currentClassId = c.id;
       }
       const stored = [];
-      let added = 0, matched = 0;
+      let added = 0, matched = 0, dups = 0;
+      const seen = new Set();
       for (const [ri, r] of rows.entries()) {
         if (!r.on) continue;
         let first = r.first.trim(), last = r.last.trim();
-        if (data.image && !first && !last) { first = 'Alumno'; last = (ri >= 26 ? String.fromCharCode(64 + Math.floor(ri / 26)) : '') + String.fromCharCode(65 + ri % 26); }  // sin números: el nombre de la foto ignora cifras   // la foto no se pierde: se renombra luego en la ficha
+        if (data.image && !first && !last) { first = 'Alumno'; last = (ri >= 26 ? String.fromCharCode(64 + Math.floor(ri / 26)) : '') + String.fromCharCode(65 + ri % 26); }  // sin números (el nombre de la foto ignora cifras); se renombra luego en la ficha
+        // nombres repetidos en la misma orla: cada uno es un alumno distinto → «Andrea Flores B»
+        if (seen.has(nameKey(fullName({ first, last })))) { const b0 = last; let k = 1; do last = `${b0} ${String.fromCharCode(65 + k++)}`.trim(); while (seen.has(nameKey(fullName({ first, last }))) && k < 26); dups++; }
+        seen.add(nameKey(fullName({ first, last })));
         const name = fullName({ first, last });
         if (!name) continue;
         const base = last ? `${last}, ${first}` : first;
@@ -1392,7 +1408,7 @@ async function importOrla(file) {
       closeModal(); closeDrawer(); commit();
       if (c.name === 'Mi clase') { c.name = suggested; save(); render(); }
       fitSeatsToClass(); setSideTab('list');
-      toast(`${added} alumnos añadidos con su foto${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}. ¡Ya puedes colocarlos!`);
+      toast(`${added} alumnos añadidos con su foto${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}${dups ? ` · ${dups} nombres repetidos llevan una letra (B, C…) para distinguirlos` : ''}. ¡Ya puedes colocarlos!`);
       freshDone();
     };
   });

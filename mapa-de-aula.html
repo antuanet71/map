@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T/PTuAtkbzGuK15jgZuHU0ZTkRCL8cspAmAvSRYzUkk='; style-src 'sha256-f39WJnzKPqKvk1RtA6XN6z2iKYctJQIovozvmZ7O/70='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NyhFc7YnxlDLy+7wgBhRUnDaYKO4CYf3Wi6uj1BpDcg='; style-src 'sha256-f39WJnzKPqKvk1RtA6XN6z2iKYctJQIovozvmZ7O/70='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -868,11 +868,16 @@ async function parseOrlaPDF(u8, opts = {}) {
     // intérprete de contenido (solo lo necesario); los formularios (Form XObjects) se recorren por dentro
     const runs = [], imgs = [];
     const fontsFor = async r => { const out = {}; for (const [k, id] of Object.entries(entries(subDict(r, 'Font')))) out[k] = await loadFont(id); return out; };
-    const interp = async (content, res, ctm0, depth) => {
+    const interp = async (content, res, ctm0, depth, clip0 = null, clipId0 = 0) => {
     const fontObjs = await fontsFor(res), xobj = entries(subDict(res, 'XObject'));
-    let fsize = 0, ctm = ctm0, clip = null, clipId = 0, lastRect = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
+    let fsize = 0, ctm = ctm0, clip = clip0, clipId = clipId0, path = null, font = null, tm = [1, 0, 0, 1, 0, 0], tlm = tm, lead = 0;
     const stack = [];
-    const ops = [];
+    const addPt = (x, y) => {
+      if (typeof x !== 'number' || typeof y !== 'number') return;
+      const [px, py] = pt(x, y, ctm);
+      if (!path) path = { x0: px, y0: py, x1: px, y1: py };
+      else { path.x0 = Math.min(path.x0, px); path.y0 = Math.min(path.y0, py); path.x1 = Math.max(path.x1, px); path.y1 = Math.max(path.y1, py); }
+    };
     const tok = /\s*(?:(\/[^\s/<>\[\]()%{}]*)|(\((?:\\[\s\S]|[^\\)])*\))|(<<|>>)|(<[0-9a-fA-F\s]*>)|(\[|\])|([-+]?\d*\.?\d+)|([A-Za-z'"*0-9]+)|(%[^\n]*)|([\s\S]))/y;
     // las cadenas (…) pueden llevar paréntesis anidados: se tratan aparte
     let i = 0; const L = content.length; let operands = [], arrStack = null;
@@ -910,8 +915,16 @@ async function parseOrlaPDF(u8, opts = {}) {
           case 'q': stack.push({ ctm, clip, clipId }); break;
           case 'Q': { const s = stack.pop(); if (s) ({ ctm, clip, clipId } = s); break; }
           case 'cm': ctm = mul(a.slice(-6), ctm); break;
-          case 're': { const [x0, y0, w, h] = a.slice(-4); const p1 = pt(x0, y0, ctm), p2 = pt(x0 + w, y0 + h, ctm); lastRect = { x0: Math.min(p1[0], p2[0]), y0: Math.min(p1[1], p2[1]), x1: Math.max(p1[0], p2[0]), y1: Math.max(p1[1], p2[1]) }; break; }
-          case 'W': case 'W*': if (lastRect) { clip = lastRect; clipId = ++clipCounter; } break;
+          // trazados: solo interesa su caja, para saber qué parte de cada foto se ve (recortes rectangulares o circulares)
+          case 're': { const [x0, y0, w, h] = a.slice(-4); addPt(x0, y0); addPt(x0 + w, y0 + h); break; }
+          case 'm': case 'l': addPt(a[a.length - 2], a[a.length - 1]); break;
+          case 'c': for (let k = 0; k + 1 < a.length && k < 6; k += 2) addPt(a[k], a[k + 1]); break;
+          case 'v': case 'y': for (let k = 0; k + 1 < a.length && k < 4; k += 2) addPt(a[k], a[k + 1]); break;
+          case 'W': case 'W*': if (path) {
+            clip = clip ? { x0: Math.max(clip.x0, path.x0), y0: Math.max(clip.y0, path.y0), x1: Math.min(clip.x1, path.x1), y1: Math.min(clip.y1, path.y1) } : { ...path };
+            clipId = ++clipCounter;
+          } break;
+          case 'n': case 'f': case 'F': case 'f*': case 'S': case 's': case 'B': case 'B*': case 'b': case 'b*': path = null; break;
           case 'BT': tm = tlm = [1, 0, 0, 1, 0, 0]; break;
           case 'Tf': font = fontObjs[a[a.length - 2]?.n] || null; fsize = a[a.length - 1]; break;
           case 'TL': lead = a[0]; break;
@@ -934,12 +947,23 @@ async function parseOrlaPDF(u8, opts = {}) {
             const d = dictOf(id);
             if (/\/Subtype\s*\/Form/.test(d) && depth < 6) {
               const mm = /\/Matrix\s*\[([^\]]*)\]/.exec(d), M = mm ? mm[1].trim().split(/\s+/).map(Number) : [1, 0, 0, 1, 0, 0];
-              await interp(await stream(id), subDict(d, 'Resources') || res, mul(M, ctm), depth + 1);
+              await interp(await stream(id), subDict(d, 'Resources') || res, mul(M, ctm), depth + 1, clip, clipId);
               break;
             }
             if (!/\/Subtype\s*\/Image/.test(d)) break;
             const p0 = pt(0, 0, ctm), p1 = pt(1, 1, ctm);
-            imgs.push({ id, d, x0: Math.min(p0[0], p1[0]), y0: Math.min(p0[1], p1[1]), x1: Math.max(p0[0], p1[0]), y1: Math.max(p0[1], p1[1]) });
+            const im = { id, d, x0: Math.min(p0[0], p1[0]), y0: Math.min(p0[1], p1[1]), x1: Math.max(p0[0], p1[0]), y1: Math.max(p0[1], p1[1]) };
+            // la foto puede estar recortada (círculo, marco…): nos quedamos con la parte que se ve
+            if (clip) {
+              const v = { x0: Math.max(im.x0, clip.x0), y0: Math.max(im.y0, clip.y0), x1: Math.min(im.x1, clip.x1), y1: Math.min(im.y1, clip.y1) };
+              const W = im.x1 - im.x0, H = im.y1 - im.y0;
+              if (v.x1 - v.x0 <= 2 || v.y1 - v.y0 <= 2) break;   // fuera del recorte: no se ve
+              if (v.x1 - v.x0 < W * 0.97 || v.y1 - v.y0 < H * 0.97) {
+                im.crop = { x: (v.x0 - im.x0) / W, y: (im.y1 - v.y1) / H, w: (v.x1 - v.x0) / W, h: (v.y1 - v.y0) / H };
+                Object.assign(im, v);
+              }
+            }
+            imgs.push(im);
             break;
           }
         }
@@ -997,7 +1021,7 @@ async function parseOrlaPDF(u8, opts = {}) {
       const mm = /^\s*(\d+)\s*[.)\-]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
       const name = (mm[2] || txt).replace(/,\s*$/, '').trim();
       if (!name) continue;
-      result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice() });
+      result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice(), crop: im.crop });
     }
     const photosAll = photosOnPage;
     const viaBlocks = result.students.length - before;
@@ -1007,13 +1031,17 @@ async function parseOrlaPDF(u8, opts = {}) {
       const used = new Set();
       const textNear = (im, below) => {
         const w = im.x1 - im.x0, h = im.y1 - im.y0;
-        const c = runs.filter(r => !r.rot && !used.has(r) && r.x >= im.x0 - w * 0.25 && r.x <= im.x1 - w * 0.1
+        const cx = (im.x0 + im.x1) / 2;
+        // cada trozo de texto va con la foto cuya columna le queda más cerca (los nombres pueden ser más anchos que la foto)
+        const mid = r => r.x + r.s.length * r.size * 0.26;
+        const c = runs.filter(r => !r.rot && !used.has(r) && Math.abs(mid(r) - cx) < w * 1.2
+          && !photosAll.some(o => o !== im && Math.abs((o.y0 + o.y1) / 2 - (im.y0 + im.y1) / 2) < h * 0.5 && Math.abs(mid(r) - (o.x0 + o.x1) / 2) < Math.abs(mid(r) - cx))
           && (below ? r.y < im.y0 && r.y > im.y0 - h * 0.55 : r.y > im.y1 && r.y < im.y1 + h * 0.3));
         const lines = [];
         for (const r of c.sort((p, q) => q.y - p.y || p.x - q.x)) { const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5); if (ln) ln.r.push(r); else lines.push({ y: r.y, r: [r] }); }
         return { runs: c, text: lines.map(l => l.r.sort((p, q) => p.x - q.x).map(r => r.s).join('')).join(' ') };
       };
-      for (const im of photosAll.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0)) {
+      for (const im of photosAll.sort((a, b) => Math.abs(b.y1 - a.y1) > (a.y1 - a.y0) * 0.3 ? b.y1 - a.y1 : a.x0 - b.x0)) {
         let t = textNear(im, true); if (!t.text.trim()) t = textNear(im, false);
         if (!t.text.trim()) continue;
         t.runs.forEach(r => used.add(r));
@@ -1021,7 +1049,7 @@ async function parseOrlaPDF(u8, opts = {}) {
         const txt = t.text.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
         const mm = /^\s*(\d+)\s*[.)\-ºª]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
         const name = (mm[2] || txt).replace(/,\s*$/, '').replace(/\.$/, '').trim();
-        if (name) result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice() });
+        if (name) result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice(), crop: im.crop });
       }
       const lines = [];
       for (const r of runs.filter(r => !r.rot && !used.has(r)).sort((p, q) => q.y - p.y || p.x - q.x)) { const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5 && Math.abs(l.x1 - r.x) < 60); if (ln) { ln.r.push(r); ln.x1 = r.x + 40; } else lines.push({ y: r.y, x1: r.x + 40, r: [r] }); }
@@ -2520,6 +2548,16 @@ function splitOrlaName(n) {
   if (part) { first = first.slice(0, part.index).trim(); last = part[1].toLowerCase() + ' ' + last; }
   return { first, last };
 }
+/* la foto de la orla viene entera pero en el PDF solo se ve una parte (círculo, marco): se recorta esa parte */
+async function cropOrlaPhoto(blob, c) {
+  const bmp = await createImageBitmap(blob);
+  const sx = c.x * bmp.width, sy = c.y * bmp.height, sw = c.w * bmp.width, sh = c.h * bmp.height;
+  const k = Math.min(1, 600 / Math.max(sw, sh));
+  const cv = document.createElement('canvas'); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  bmp.close?.();
+  return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+}
 async function importOrla(file) {
   toast('Leyendo la orla…');
   let data;
@@ -2539,7 +2577,9 @@ async function importOrla(file) {
   if (!data.students.length) return toast('No he encontrado alumnos con foto en ese PDF. Si es la orla de tu plataforma, ayúdame a añadirla desde «¿Usas otra plataforma?».', 'warn');
   const rows = await Promise.all(data.students.map(async s => {
     const sp = splitOrlaName(s.name);
-    const f = new File([s.jpeg], `orla-${s.num ?? ''}-${s.name || 'foto'}.jpg`, { type: 'image/jpeg', lastModified: 1 });
+    let jpeg = s.jpeg;
+    if (s.crop) try { jpeg = await cropOrlaPhoto(new Blob([s.jpeg], { type: 'image/jpeg' }), s.crop); } catch (e) { console.warn(e); }
+    const f = new File([jpeg], `orla-${s.num ?? ''}-${s.name || 'foto'}.jpg`, { type: 'image/jpeg', lastModified: 1 });
     let url = ''; try { url = URL.createObjectURL(await makeThumb(f)); } catch { }
     return { ...sp, group: s.group, num: s.num, file: f, url, on: true };
   }));
@@ -2608,11 +2648,15 @@ async function importOrla(file) {
         S.classes.push(c); S.currentClassId = c.id;
       }
       const stored = [];
-      let added = 0, matched = 0;
+      let added = 0, matched = 0, dups = 0;
+      const seen = new Set();
       for (const [ri, r] of rows.entries()) {
         if (!r.on) continue;
         let first = r.first.trim(), last = r.last.trim();
-        if (data.image && !first && !last) { first = 'Alumno'; last = (ri >= 26 ? String.fromCharCode(64 + Math.floor(ri / 26)) : '') + String.fromCharCode(65 + ri % 26); }  // sin números: el nombre de la foto ignora cifras   // la foto no se pierde: se renombra luego en la ficha
+        if (data.image && !first && !last) { first = 'Alumno'; last = (ri >= 26 ? String.fromCharCode(64 + Math.floor(ri / 26)) : '') + String.fromCharCode(65 + ri % 26); }  // sin números (el nombre de la foto ignora cifras); se renombra luego en la ficha
+        // nombres repetidos en la misma orla: cada uno es un alumno distinto → «Andrea Flores B»
+        if (seen.has(nameKey(fullName({ first, last })))) { const b0 = last; let k = 1; do last = `${b0} ${String.fromCharCode(65 + k++)}`.trim(); while (seen.has(nameKey(fullName({ first, last }))) && k < 26); dups++; }
+        seen.add(nameKey(fullName({ first, last })));
         const name = fullName({ first, last });
         if (!name) continue;
         const base = last ? `${last}, ${first}` : first;
@@ -2634,7 +2678,7 @@ async function importOrla(file) {
       closeModal(); closeDrawer(); commit();
       if (c.name === 'Mi clase') { c.name = suggested; save(); render(); }
       fitSeatsToClass(); setSideTab('list');
-      toast(`${added} alumnos añadidos con su foto${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}. ¡Ya puedes colocarlos!`);
+      toast(`${added} alumnos añadidos con su foto${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}${dups ? ` · ${dups} nombres repetidos llevan una letra (B, C…) para distinguirlos` : ''}. ¡Ya puedes colocarlos!`);
       freshDone();
     };
   });
