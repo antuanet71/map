@@ -4,7 +4,7 @@
   "description": "Plano de clase visual para el profesorado. Todo se queda en tu ordenador.",
   "lang": "es",
   "id": "./",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f0ea",
