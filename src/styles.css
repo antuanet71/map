@@ -726,3 +726,5 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .pfoot .pill{padding-left:12px;padding-right:12px;white-space:nowrap}
 .pfoot .spacer{flex:1 1 0;min-width:0}
 .pfoot .pfl{display:none}
+
+.pfoot2 .pwide{flex:1 0 100%;justify-content:center}

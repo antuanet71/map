@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+kJ4jJMZ0qP7wbKc5qIo92pbw1VSI24J6VjBjtKv0aA='; style-src 'sha256-Vxnmdl1SvQ3h/dLz153qItBDhTFO44nIA3oUPvNZSe8='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-80URINEKsWKr7Tk+SkBompFkdA25GjTiaPHNgpVr/OQ='; style-src 'sha256-lYRdFWcBp6HK/sI5EzbUxw7+t63o6d5SPJcrk6FqA5s='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -738,6 +738,8 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .pfoot .pill{padding-left:12px;padding-right:12px;white-space:nowrap}
 .pfoot .spacer{flex:1 1 0;min-width:0}
 .pfoot .pfl{display:none}
+
+.pfoot2 .pwide{flex:1 0 100%;justify-content:center}
 </style>
 </head>
 <body>
@@ -3128,7 +3130,7 @@ function designHTML() {
     ${n && total !== n ? `<button class="linkbtn fitbtn" id="fitSeats">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
-    <div class="pfoot"><button class="pill ghost" data-stab="list" title="Volver a Alumnos">←<span class="pfl"> Alumnos</span></button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
+    <div class="pfoot pfoot2"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-stab="brush">Pistas →</button><button class="pill primary pwide" data-auto>${ICON.sparkle || ''}Recolocar</button>` : `<button class="pill primary pwide" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
 }
 
 function openSettings() {

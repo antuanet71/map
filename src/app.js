@@ -1826,7 +1826,7 @@ function designHTML() {
     ${n && total !== n ? `<button class="linkbtn fitbtn" id="fitSeats">${total} sitios · ajustar a ${n} alumnos</button>` : ''}
     <div class="dsec"><div class="lbl">Añadir mesa</div><div class="cards">${[1, 2, 3].map(k => `<button class="card" data-addx="${k}">${xdesk(k)}<span>${['Individual', 'Doble', 'Triple'][k - 1]}</span></button>`).join('')}</div></div>
     ${L.rot && Object.keys(L.rot).length ? `<button class="pill ghost" id="unrot">${ICON.rotL}Enderezar mesas</button>` : ''}
-    <div class="pfoot"><button class="pill ghost" data-stab="list" title="Volver a Alumnos">←<span class="pfl"> Alumnos</span></button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-auto>${ICON.sparkle || ''}Recolocar</button><button class="pill primary" data-stab="brush">Pistas →</button>` : `<button class="pill primary" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
+    <div class="pfoot pfoot2"><button class="pill ghost" data-stab="list">← Alumnos</button><span class="spacer"></span>${n && Object.values(a.seats).filter(Boolean).length >= n ? `<button class="pill ghost" data-stab="brush">Pistas →</button><button class="pill primary pwide" data-auto>${ICON.sparkle || ''}Recolocar</button>` : `<button class="pill primary pwide" data-auto>${ICON.sparkle || ''}Colocar</button>`}</div>`;
 }
 
 function openSettings() {
