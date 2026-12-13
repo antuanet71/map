@@ -44,10 +44,35 @@ async function parseOrlaPDF(u8, opts = {}) {
     while (s1 > s0 && (bin[s1 - 1] === '\n' || bin[s1 - 1] === '\r') && !len) s1--;
     return u8.subarray(s0, s1);
   };
+  // filtros en cadena: ASCII85 / ASCIIHex (envoltorios de texto) y Flate
+  const a85 = u => {
+    const t = bytesToBin(u).replace(/^\s*<~/, '').replace(/~>[\s\S]*$/, '').replace(/\s+/g, ''); const out = [];
+    for (let i = 0; i < t.length;) {
+      if (t[i] === 'z') { out.push(0, 0, 0, 0); i++; continue; }
+      const g = t.slice(i, i + 5); i += 5; const n = g.length; if (n < 2) break;
+      let v = 0; for (let k = 0; k < 5; k++) v = v * 85 + ((k < n ? g.charCodeAt(k) : 117) - 33);
+      const b4 = [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]; out.push(...b4.slice(0, n - 1));
+    }
+    return new Uint8Array(out);
+  };
+  const ahx = u => { const h = bytesToBin(u).replace(/>[\s\S]*$/, '').replace(/[^0-9a-f]/gi, ''); const out = new Uint8Array(h.length >> 1); for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16); return out; };
+  const filtersOf = d => { const m = /\/Filter\s*(\[[^\]]*\]|\/\w+)/.exec(d); return m ? [...m[1].matchAll(/\/(\w+)/g)].map(x => x[1]) : []; };
+  const unwrap = async (d, raw, upto) => {   // aplica los filtros hasta llegar a «upto» (p. ej. DCTDecode: el JPEG)
+    let u = raw;
+    for (const f of filtersOf(d)) {
+      if (f === upto) break;
+      if (f === 'ASCII85Decode' || f === 'A85') u = a85(u);
+      else if (f === 'ASCIIHexDecode' || f === 'AHx') u = ahx(u);
+      else if (f === 'FlateDecode' || f === 'Fl') u = await inflatePDF(u);
+      else break;
+    }
+    return u;
+  };
   const stream = async id => {
     const d = dictOf(id), raw = rawStream(id); if (!raw) return '';
-    return /\/FlateDecode/.test(d) ? bytesToBin(await inflatePDF(raw)) : bytesToBin(raw);
+    try { return bytesToBin(await unwrap(d, raw)); } catch { return ''; }
   };
+  const imageBytes = async id => { const raw = rawStream(id); if (!raw) return null; const d = dictOf(id); return filtersOf(d)[0] === 'DCTDecode' ? raw : unwrap(d, raw, 'DCTDecode'); };
   // dict inline o referencia: devuelve el texto del diccionario de /Key
   const subDict = (d, key) => {
     const r = new RegExp('/' + key + '\\s*(<<|\\d+\\s+\\d+\\s+R)').exec(d); if (!r) return '';
@@ -265,7 +290,7 @@ async function parseOrlaPDF(u8, opts = {}) {
       }
       if (!best) continue;
       best.used = true;
-      const raw = rawStream(im.id); if (!raw) continue;
+      const raw = await imageBytes(im.id); if (!raw) continue;
       let txt = '';
       for (const l of best.lines) txt += (txt && !/-$/.test(txt) ? ' ' : '') + l;
       txt = txt.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
@@ -276,7 +301,7 @@ async function parseOrlaPDF(u8, opts = {}) {
     }
     const photosAll = photosOnPage;
     const viaBlocks = result.students.length - before;
-    if (viaBlocks < photosAll.length * 0.6) {
+    if (viaBlocks < photosAll.length * 0.6 || !photosAll.length) {
       // otras plataformas: el nombre es el texto que hay justo debajo (o encima) de cada foto, en su columna
       result.students.length = before;
       const used = new Set();
@@ -296,25 +321,45 @@ async function parseOrlaPDF(u8, opts = {}) {
         let t = textNear(im, true); if (!t.text.trim()) t = textNear(im, false);
         if (!t.text.trim()) continue;
         t.runs.forEach(r => used.add(r));
-        const raw = rawStream(im.id); if (!raw) continue;
+        const raw = await imageBytes(im.id); if (!raw) continue;
         const txt = t.text.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
-        const mm = /^\s*(\d+)\s*[.)\-ºª]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
+        const mm = /^\s*(?:N\s*[º°o]\.?|N\.?\s*º|Núm\.?|#)?\s*(\d+)\s*[.)\-ºª]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/i.exec(txt) || [];
         const name = (mm[2] || txt).replace(/,\s*$/, '').replace(/\.$/, '').trim();
         if (name) result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice(), crop: im.crop });
       }
+      if (!photosAll.length) {
+        const isNum = r => /^\s*(?:N\s*[º°o]\.?|N\.?\s*º|Núm\.?)\s*\d+\s*$/i.test(r.s);
+        const labels = runs.filter(r => !r.rot && isNum(r));
+        const mid = r => r.x + r.s.length * r.size * 0.26;
+        for (const lb of labels.sort((a, b) => Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x)) {
+          const cx = mid(lb);
+          const c = runs.filter(r => !r.rot && !used.has(r) && !isNum(r) && r.y < lb.y && r.y > lb.y - lb.size * 4.5
+            && !labels.some(o => o !== lb && Math.abs(o.y - lb.y) < 4 && Math.abs(mid(r) - mid(o)) < Math.abs(mid(r) - cx)));
+          if (!c.length) continue;
+          c.forEach(r => used.add(r)); used.add(lb);
+          const ls = [];
+          for (const r of c.sort((p, q) => q.y - p.y || p.x - q.x)) { const ln = ls.find(l => Math.abs(l.y - r.y) < 2.5); if (ln) ln.r.push(r); else ls.push({ y: r.y, r: [r] }); }
+          const txt = ls.map(l => l.r.sort((p, q) => p.x - q.x).map(r => r.s).join('')).join(' ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
+          const n = +(/\d+/.exec(lb.s) || [])[0];
+          if (txt) result.students.push({ num: Number.isFinite(n) ? n : null, name: txt.replace(/,\s*$/, ''), group: '', jpeg: null });
+        }
+      }
       const lines = [];
-      for (const r of runs.filter(r => !r.rot && !used.has(r)).sort((p, q) => q.y - p.y || p.x - q.x)) { const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5 && Math.abs(l.x1 - r.x) < 60); if (ln) { ln.r.push(r); ln.x1 = r.x + 40; } else lines.push({ y: r.y, x1: r.x + 40, r: [r] }); }
+      for (const r of runs.filter(r => !r.rot && !used.has(r)).sort((p, q) => q.y - p.y || p.x - q.x)) { const end = r.x + r.s.length * r.size * 0.48; const ln = lines.find(l => Math.abs(l.y - r.y) < 2.5 && r.x - l.x1 < r.size * 1.6 && r.x > l.x1 - 40); if (ln) { ln.r.push(r); ln.x1 = end; } else lines.push({ y: r.y, x1: end, r: [r] }); }
       result.header.push(...lines.map(l => l.r.map(r => r.s).join('').replace(/\s+/g, ' ').trim()).filter(Boolean));
     } else for (const b of blockList) if (!b.used) result.header.push(...b.lines);
   }
   const hv = key => { for (const l of result.header) { const x = new RegExp('^\\s*' + key + '\\s*:\\s*(.+)$', 'i').exec(l); if (x) return x[1].trim(); } return ''; };
-  result.clase = hv('Clase'); result.materia = hv('Materia'); result.curso = hv('Curso escolar') || hv('Curso');
+  result.clase = hv('Clase') || hv('Curso y grupo') || hv('Grupo'); result.materia = hv('Materia'); result.curso = hv('Curso escolar') || hv('Curso');
   // otras orlas sin «Clase:» → la línea de cabecera que parezca un curso (3ºA ESO, 5º Primaria…)
   if (!result.clase) result.clase = result.header.find(l => /(\d\s*[ºª°]|\bESO\b|Bachiller|Primaria|Infantil|\bFP\b|\bcurso\b)/i.test(l) && l.length < 40) || '';
   if (opts.trace) {
     result.info = { version: bin.slice(5, 8), pages: pages.length, objects: objs.size };
     for (const k of ['Producer', 'Creator']) { const x = new RegExp('/' + k + '\\s*\\(([^)]{0,80})').exec(bin); if (x) result.info[k.toLowerCase()] = x[1]; }
   }
+  const tidy = n => /\p{Ll}/u.test(n) ? n : n.toLowerCase().replace(/(^|[\s,\-'(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+    .replace(/(\s)(De|Del|La|Las|Los|Y|E|Da|Do|Dos|Van|Von)(?=\s)/g, (m, a, b) => a + b.toLowerCase());
+  for (const st of result.students) st.name = tidy(st.name);
   result.students.sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9));
   return result;
 }

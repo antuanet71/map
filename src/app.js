@@ -1329,6 +1329,7 @@ async function importOrla(file) {
   const rows = await Promise.all(data.students.map(async s => {
     const sp = splitOrlaName(s.name);
     let jpeg = s.jpeg;
+    if (!jpeg) return { ...sp, group: s.group, num: s.num, file: null, url: '', on: true };   // orla sin fotos: solo nombres
     if (s.crop) try { jpeg = await cropOrlaPhoto(new Blob([s.jpeg], { type: 'image/jpeg' }), s.crop); } catch (e) { console.warn(e); }
     const f = new File([jpeg], `orla-${s.num ?? ''}-${s.name || 'foto'}.jpg`, { type: 'image/jpeg', lastModified: 1 });
     let url = ''; try { url = URL.createObjectURL(await makeThumb(f)); } catch { }
@@ -1339,10 +1340,11 @@ async function importOrla(file) {
   let target = c0.demo || c0.students.length ? 'new' : 'current';
   const demoExists = S.classes.some(c => c.demo);
   const groups = [...new Set(rows.map(r => r.group).filter(Boolean))];
+  const noPhotos = !data.image && rows.every(r => !r.file);
   modal(`<h3>Orla de la clase</h3>
     ${data.image ? `<p>He recortado <b>${rows.length} fotos</b> de la imagen. Los nombres de una imagen no los puedo leer sin internet: pégalos aquí en orden (de izquierda a derecha y de arriba abajo), uno por línea, o escríbelos en cada foto.</p>
     <textarea class="txt" id="opaste" rows="4" placeholder="Carlos Méndez\nAndrea Flores\n…"></textarea>
-    <div class="note">${ICON.lock}<span>La imagen se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio.</span></div>` : `<p>He encontrado <b>${rows.length} alumnos</b> con su foto${data.clase ? ` en «${esc(data.clase)}»` : ''}${data.curso ? ` (${esc(data.curso)})` : ''}${groups.length > 1 ? `, de los grupos ${groups.map(esc).join(' y ')}` : ''}. Revisa los nombres si quieres y listo.</p>
+    <div class="note">${ICON.lock}<span>La imagen se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio.</span></div>` : `<p>He encontrado <b>${rows.length} alumnos</b>${noPhotos ? '' : ' con su foto'}${data.clase ? ` en «${esc(data.clase)}»` : ''}${data.curso ? ` (${esc(data.curso)})` : ''}${groups.length > 1 ? `, de los grupos ${groups.map(esc).join(' y ')}` : ''}. Revisa los nombres si quieres y listo.</p>${noPhotos ? `<div class="note">${ICON.camera || ''}<span>Este PDF no trae las fotos (solo los huecos). Añado los nombres y luego puedes poner las fotos desde una carpeta con el botón de la cámara.</span></div>` : ''}
     <div class="note">${ICON.lock}<span>El PDF se ha leído aquí mismo, en este navegador: no se ha enviado a ningún sitio. Solo guardo las fotos reducidas en este ordenador.</span></div>`}
     <div class="fields">
       <div class="seg" id="otarget"><button data-t="new">Crear una clase nueva</button><button data-t="current">Añadir a «${esc(c0.name)}»</button></div>
@@ -1411,7 +1413,7 @@ async function importOrla(file) {
         const name = fullName({ first, last });
         if (!name) continue;
         const base = last ? `${last}, ${first}` : first;
-        let blob = null; try { blob = await makeThumb(r.file); } catch { }
+        let blob = null; if (r.file) try { blob = await makeThumb(r.file); } catch { }
         if (blob) { photos.set(photoKey(base), { url: URL.createObjectURL(blob), base, clean: cleanBase(base), pdf: true }); stored.push({ base, blob, framed: 2, orig: r.file }); }
         let st = c.students.find(s => nameKey(s.name) === nameKey(name));
         if (st) matched++; else { st = newStudent(name); st.first = first; st.last = last; c.students.push(st); added++; }
@@ -1429,7 +1431,7 @@ async function importOrla(file) {
       closeModal(); closeDrawer(); commit();
       if (c.name === 'Mi clase') { c.name = suggested; save(); render(); }
       fitSeatsToClass(); setSideTab('list');
-      toast(`${added} alumnos añadidos con su foto${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}${dups ? ` · ${dups} nombres repetidos llevan una letra (B, C…) para distinguirlos` : ''}. ¡Ya puedes colocarlos!`);
+      toast(`${added} alumnos añadidos${noPhotos ? '' : ' con su foto'}${matched ? ` · ${matched} ya estaban (les pongo la foto)` : ''}${dups ? ` · ${dups} nombres repetidos llevan una letra (B, C…) para distinguirlos` : ''}. ¡Ya puedes colocarlos!`);
       freshDone();
     };
   });
