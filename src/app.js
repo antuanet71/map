@@ -463,7 +463,7 @@ function fitRoom() {
   const w = room.offsetWidth, h = room.offsetHeight;
   const aw = st.clientWidth - 40, ah = st.clientHeight - 40;
   roomScale = Math.min(1, aw / w, ah / h) * viewZoom;
-  room.style.transform = roomScale < 1 ? `scale(${roomScale})` : '';
+  room.style.transform = Math.abs(roomScale - 1) > .001 ? `scale(${roomScale})` : '';
   fit.style.width = (w * roomScale) + 'px'; fit.style.height = (h * roomScale) + 'px';
   applyPan();
 }

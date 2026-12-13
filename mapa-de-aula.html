@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hnpHAZao+zDPEQ6tngUepJJfPKzjwUvkf8J6BpJZxig='; style-src 'sha256-y4VPKdspPf6WOamlY38PbsYKZ+bjcf5LsCoiOsbyYi4='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DMLgsVzacPE3nDpC8+7Tri+RaJmA2F866WnomBqNZHs='; style-src 'sha256-y4VPKdspPf6WOamlY38PbsYKZ+bjcf5LsCoiOsbyYi4='; img-src 'self' blob: data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de aula</title>
@@ -1749,7 +1749,7 @@ function fitRoom() {
   const w = room.offsetWidth, h = room.offsetHeight;
   const aw = st.clientWidth - 40, ah = st.clientHeight - 40;
   roomScale = Math.min(1, aw / w, ah / h) * viewZoom;
-  room.style.transform = roomScale < 1 ? `scale(${roomScale})` : '';
+  room.style.transform = Math.abs(roomScale - 1) > .001 ? `scale(${roomScale})` : '';
   fit.style.width = (w * roomScale) + 'px'; fit.style.height = (h * roomScale) + 'px';
   applyPan();
 }
