@@ -223,7 +223,7 @@ async function parseOrlaPDF(u8, opts = {}) {
       if (arrStack) arrStack.push(v); else operands.push(v);
     }
 
-    if (opts.trace) {
+    if (opts.trace && depth === 0) {
       const mb = /\/MediaBox\s*\[([^\]]*)\]/.exec(pd) || /\/MediaBox\s*\[([^\]]*)\]/.exec(dictOf(ref(pd, 'Parent') || 0)) || [];
       const r2 = v => Math.round(v * 10) / 10;
       (result.trace = result.trace || []).push({

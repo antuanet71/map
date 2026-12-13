@@ -710,3 +710,5 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .xdel{bottom:3px}
 .xrot{bottom:3px;right:8px}
 .xhandle svg,.xdel svg,.xrot svg,.group.gs-1 .xhandle svg{width:14px;height:14px}
+.smail{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.smail code{font:600 14px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--surface-2,#f3efe8);padding:9px 12px;border-radius:10px;user-select:all}

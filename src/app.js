@@ -1196,8 +1196,12 @@ function openPrivacy() {
 /* ---------------- muestra anónima de otras plataformas ---------------- */
 const SAMPLE_EMAIL = 'map@acercate.pro';
 const KEEP_WORDS = new Set(('clase materia curso escolar grupo grupos alumno alumna alumnos alumnado orla nombre nombres apellido apellidos tutor tutora fecha página pág de del la las el los y e en evaluación centro colegio instituto unidad nivel etapa eso bachillerato bach primaria infantil fp asignatura área profesor profesora docente listado lista fotos foto fotografías fotografía cuadrante seguimiento académico año primero segundo tercero cuarto quinto sexto 1º 2º 3º 4º 5º 6º informe trimestre').split(' '));
+/* Solo se conservan palabras de cabecera completas (3+ letras) dentro de una frase de 2+ palabras.
+   Los PDF a veces parten los nombres en trozos («e», «y», «en»…): un trozo suelto nunca se conserva. */
 function anonText(t) {
-  return t.replace(/[\p{L}\p{N}º]+/gu, w => KEEP_WORDS.has(w.toLowerCase()) ? w : w.replace(/\p{Lu}/gu, 'A').replace(/\p{Ll}/gu, 'a').replace(/\p{N}/gu, '9').replace(/[^Aa9]/g, 'a'));
+  const phrase = (t.match(/[\p{L}\p{N}º]+/gu) || []).length >= 2;
+  const keep = w => phrase && KEEP_WORDS.has(w.toLowerCase()) && (w.length >= 3 || /^\dº$/.test(w));
+  return t.replace(/[\p{L}\p{N}º]+/gu, w => keep(w) ? w : w.replace(/\p{Lu}/gu, 'A').replace(/\p{Ll}/gu, 'a').replace(/\p{N}/gu, '9').replace(/[^Aa9]/g, 'a'));
 }
 async function makeFingerprint(file, platform) {
   const u8 = new Uint8Array(await file.arrayBuffer());
@@ -1208,7 +1212,7 @@ async function makeFingerprint(file, platform) {
     nota: 'Sin fotos ni nombres: las letras se cambian por A/a y los números por 9. Solo quedan medidas, tipos de letra y palabras de cabecera.',
     plataforma: platform || '', bytes: u8.length, error: err,
     info: data?.info || null,
-    leidoComoEducamos: data ? { alumnos: data.students.length, cabecera: data.header.slice(0, 12).map(anonText) } : null,
+    leido: data ? { alumnos: data.students.length, cabecera: data.header.slice(0, 12).map(anonText) } : null,
     paginas: (data?.trace || []).slice(0, 3).map(pg => ({ ...pg, text: pg.text.slice(0, 400).map(r => ({ ...r, s: anonText(r.s) })) })),
     totalPaginas: data?.trace?.length || 0
   };
@@ -1225,7 +1229,8 @@ function openSample() {
       ${step(1, 'Descarga de tu plataforma el PDF con las fotos de tus alumnos')}
       ${step(2, 'Crea la huella anónima', `<span>Un archivo sin fotos ni nombres, hecho aquí mismo.</span><button class="pill" id="sMake">${ICON.file || ''}Elegir el PDF y crear la huella</button><div id="sOut"></div>`)}
       ${step(3, 'Haz capturas de los menús hasta llegar a la orla')}
-      ${step(4, 'Envíame la huella y las capturas', SAMPLE_EMAIL ? `<button class="pill" id="sMail">Escribir el correo</button>` : '')}
+      ${step(4, 'Envíame la huella y las capturas', SAMPLE_EMAIL ? `<span>Escribe a esta dirección desde tu correo (Gmail, Outlook…) y adjunta el archivo <b>huella-orla….json</b> de tu carpeta Descargas y las capturas.</span>
+        <div class="smail"><code id="sAddr">${esc(SAMPLE_EMAIL)}</code><button class="pill" id="sCopy">Copiar la dirección</button><button class="pill ghost" id="sMail">Abrir mi app de correo</button></div>` : '')}
     </div>
     <div class="gwarn"><span class="gnum">!</span><div>Nunca envíes la orla original: lleva <b>fotos y nombres de menores</b>. Solo la huella.</div></div>
     <div class="mactions"><span class="gpriv">${ICON.lock || ''}La orla no sale de tu ordenador</span><span class="spacer"></span><button class="pill primary" data-close>Cerrar</button></div>`, card => {
@@ -1244,6 +1249,14 @@ function openSample() {
       out.innerHTML = `<div class="sdone">✓ Guardada en Descargas: <b>${esc(name)}</b> · ${fp.totalPaginas} pág. · ${fp.paginas.reduce((n, p) => n + p.images.length, 0)} imágenes</div>${sample ? `<pre class="spre">${esc(sample)}</pre><span class="ssub">Así se ve el texto en la huella: sin nombres.</span>` : ''}`;
     };
     card.querySelector('#sMake').onclick = () => inp.click();
+    const copy = card.querySelector('#sCopy');
+    if (copy) copy.onclick = async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(SAMPLE_EMAIL); ok = true; } catch { }
+      if (!ok) { const r = document.createRange(); r.selectNodeContents(card.querySelector('#sAddr')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try { ok = document.execCommand('copy'); } catch { } }
+      copy.textContent = ok ? '✓ Copiada' : 'Selecciónala y copia';
+      setTimeout(() => copy.textContent = 'Copiar la dirección', 2500);
+    };
     const mail = card.querySelector('#sMail');
     if (mail) mail.onclick = () => {
       const plat = card.querySelector('#splat').value.trim() || 'mi plataforma';
