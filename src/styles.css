@@ -728,3 +728,10 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .pfoot .pfl{display:none}
 
 .pfoot2 .pwide{flex:1 0 100%;justify-content:center}
+
+/* papelera un poco a la izquierda del centro (no tapa la raya entre mesas); el asa de mover siempre a la vista al pasar el ratón */
+.xdel{left:calc(50% - 34px);translate:none}
+.group.gs-1 .xdel{left:auto;right:36px}
+.group:hover .xhandle,.designing .xhandle{display:grid!important;z-index:7}
+.group.moving .xhandle{display:grid!important}
+.xdel svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

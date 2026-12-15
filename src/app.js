@@ -402,10 +402,11 @@ function render() {
         ? `<div class="seat filled" data-seat="${k}" data-sid="${s.id}" draggable="${brush ? 'false' : 'true'}" title="${esc(s.name)}">${avatarHTML(s)}<button class="xback" title="Devolver a la lista">${ICON.back}</button><span class="sname">${esc(shortName(s))}</span></div>`
         : `<div class="seat empty" data-seat="${k}"><span class="avatar">${ICON.plus}</span><span class="sname"></span></div>`;
     }
-    const tools = `<span class="xhandle" title="Arrastra la mesa para cambiarla de sitio">${ICON.move}</span><span class="xrot" title="Arrastra para girar la mesa · doble clic: enderezar">${ICON.rotR}</span><button class="xdel" title="Quitar esta mesa">${ICON.close}</button>`;
+    const tools = `<span class="xhandle" title="Arrastra la mesa para cambiarla de sitio">${ICON.move}</span><span class="xrot" title="Arrastra para girar la mesa · doble clic: enderezar">${ICON.rotR}</span><button class="xdel" title="Quitar esta mesa">${ICON.trash}</button>`;
     const ang = plain ? 0 : (angles[String(g)] || 0);
     const side = !plain && L.style === 'espiga' && size >= 4 ? ' sided' : '';
-    return `<div class="group gs-${size}${side}${extraCls}${issues.length ? ' warn' : ''}${ang ? ' rot' : ''}" data-g="${g}"${ang ? ` data-ang="${ang}"` : ''}><div class="table"><i class="dv"></i><i class="dh"></i><i class="dc"></i></div>${issues.length ? `<span class="gflag" title="${esc(issues.join('\n'))}">!</span>` : ''}${tools}${seats}</div>`;
+    const off = (L.off || {})[String(g)];
+    return `<div class="group gs-${size}${side}${extraCls}${issues.length ? ' warn' : ''}${ang ? ' rot' : ''}" data-g="${g}"${ang ? ` data-ang="${ang}"` : ''}${off ? ` style="left:${+off[0] || 0}px;top:${+off[1] || 0}px"` : ''}><div class="table"><i class="dv"></i><i class="dh"></i><i class="dc"></i></div>${issues.length ? `<span class="gflag" title="${esc(issues.join('\n'))}">!</span>` : ''}${tools}${seats}</div>`;
   };
   const paintRoom = () => {
   groupsHTML = rowsOf(L).map((row, r) => `<div class="grow" data-r="${r}">${row.map(k => groupHTML(keyBack(k), k[0] === 'x' ? ' xgroup' : '')).join('')}</div>`).join('');
@@ -524,6 +525,7 @@ function removeDesk(gs) {
   a.seats = seats;
   const rows = rowsOf(L).map(r => r.filter(k => k !== String(g)).map(mapK)).filter(r => r.length);
   if (L.rot) { const nr = {}; for (const [k, v] of Object.entries(L.rot)) if (k !== String(g)) nr[mapK(k)] = v; L.rot = nr; }
+  if (L.off) { const no = {}; for (const [k, v] of Object.entries(L.off)) if (k !== String(g)) no[mapK(k)] = v; L.off = no; }
   if (L.order) L.order = L.order.map(String).filter(k => k !== String(g)).map(mapK).map(keyBack);
   L.groups -= 1; L.rows = rows;
   commit();
@@ -579,7 +581,7 @@ function bindExtras() {
     const el = e.target.closest('.group'); if (!el || e.target.closest('.seat.filled,.xdel,.xrot,.xback') || brush || e.button !== 0) return;
     e.preventDefault();
     if (picked) return;
-    mv = { el, L: arr().layout, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
+    mv = { el, L: arr().layout, sx: e.clientX, sy: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, pid: e.pointerId, home: el.parentElement, homeNext: el.nextElementSibling, mode: 'free' };
   });
   stage.addEventListener('pointermove', e => {
     if (!mv) return;
@@ -588,15 +590,29 @@ function bindExtras() {
     const H = false;
     const follow = () => { mv.el.style.translate = `${(e.clientX - mv.sx) / roomScale / groupZoom}px ${(e.clientY - mv.sy) / roomScale / groupZoom}px`; };
     follow();
-    // ¿en qué fila y en qué hueco de la fila está el ratón? la fila se abre para hacerle sitio
+    // ¿el ratón está dentro de una fila? entonces la fila se abre para hacerle sitio.
+    // Si está fuera de las filas (detrás, en un pasillo…), la mesa va libre y se queda donde la sueltes.
     const rowsEl = $$('#groups .grow');
-    let best = null, bd = Infinity;
+    let best = null;
     for (const re of rowsEl) {
-      const r = re.getBoundingClientRect();
-      const d = H ? Math.abs(e.clientX - (r.left + r.width / 2)) : Math.abs(e.clientY - (r.top + r.height / 2));
-      if (d < bd) { bd = d; best = re; }
+      const items = [...re.children].filter(x => x !== mv.el); if (!items.length) continue;
+      const rs = items.map(x => x.getBoundingClientRect());
+      const top = Math.min(...rs.map(r => r.top)), bot = Math.max(...rs.map(r => r.bottom));
+      const left = Math.min(...rs.map(r => r.left)), right = Math.max(...rs.map(r => r.right));
+      const band = (bot - top) * 0.28;
+      if (e.clientY > top + band && e.clientY < bot - band && e.clientX > left - 60 && e.clientX < right + 60) { best = re; break; }
     }
-    if (!best) return;
+    if (!best) {
+      if (mv.mode !== 'free') {   // vuelve a su sitio y sigue al ratón libre
+        const b0 = mv.el.getBoundingClientRect(); mv.el.style.translate = '';
+        const c0 = mv.el.getBoundingClientRect();
+        mv.home.insertBefore(mv.el, mv.homeNext && mv.homeNext.parentElement === mv.home ? mv.homeNext : null);
+        const a0 = mv.el.getBoundingClientRect();
+        mv.sx += a0.left - c0.left; mv.sy += a0.top - c0.top; mv.mode = 'free'; follow();
+      }
+      return;
+    }
+    mv.mode = 'row';
     const items = [...best.children].filter(x => x !== mv.el);
     let idx = items.findIndex(x => { const r = x.getBoundingClientRect(); return H ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2; });
     if (idx < 0) idx = items.length;
@@ -611,13 +627,24 @@ function bindExtras() {
     mv.sx += a0.left - b0.left; mv.sy += a0.top - b0.top;
     follow();
   });
+  stage.addEventListener('pointermove', e => { if (mv) { mv.sxEnd = e.clientX; mv.syEnd = e.clientY; } }, true);
   const end = () => {
     if (!mv) return;
     const m = mv; mv = null;
     m.el.classList.remove('moving'); m.el.style.translate = ''; document.body.classList.remove('noselect');
     if (!m.moved) return;
     snapshot();
-    m.L.rows = $$('#groups .grow').map(re => [...re.children].map(x => x.dataset.g)).filter(r => r.length);
+    const key = String(m.el.dataset.g);
+    m.L.off = { ...(m.L.off || {}) };
+    if (m.mode === 'free') {
+      const o = m.L.off[key] || [0, 0];
+      const dx = (m.sxEnd - m.sx) / roomScale / groupZoom, dy = (m.syEnd - m.sy) / roomScale / groupZoom;
+      m.L.off[key] = [Math.round(o[0] + dx), Math.round(o[1] + dy)];
+    } else {
+      delete m.L.off[key];   // colocada en una fila: vuelve a alinearse con las demás
+      m.L.rows = $$('#groups .grow').map(re => [...re.children].map(x => x.dataset.g)).filter(r => r.length);
+    }
+    if (!Object.keys(m.L.off).length) delete m.L.off;
     commit();
   };
   stage.addEventListener('pointerup', end);
