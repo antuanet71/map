@@ -405,8 +405,7 @@ function render() {
     const tools = `<span class="xhandle" title="Arrastra la mesa para cambiarla de sitio">${ICON.move}</span><span class="xrot" title="Arrastra para girar la mesa · doble clic: enderezar">${ICON.rotR}</span><button class="xdel" title="Quitar esta mesa">${ICON.trash}</button>`;
     const ang = plain ? 0 : (angles[String(g)] || 0);
     const side = !plain && L.style === 'espiga' && size >= 4 ? ' sided' : '';
-    const off = (L.off || {})[String(g)];
-    return `<div class="group gs-${size}${side}${extraCls}${issues.length ? ' warn' : ''}${ang ? ' rot' : ''}" data-g="${g}"${ang ? ` data-ang="${ang}"` : ''}${off ? ` style="left:${+off[0] || 0}px;top:${+off[1] || 0}px"` : ''}><div class="table"><i class="dv"></i><i class="dh"></i><i class="dc"></i></div>${issues.length ? `<span class="gflag" title="${esc(issues.join('\n'))}">!</span>` : ''}${tools}${seats}</div>`;
+    return `<div class="group gs-${size}${side}${extraCls}${issues.length ? ' warn' : ''}${ang ? ' rot' : ''}" data-g="${g}"${ang ? ` data-ang="${ang}"` : ''}><div class="table"><i class="dv"></i><i class="dh"></i><i class="dc"></i></div>${issues.length ? `<span class="gflag" title="${esc(issues.join('\n'))}">!</span>` : ''}${tools}${seats}</div>`;
   };
   const paintRoom = () => {
   groupsHTML = rowsOf(L).map((row, r) => `<div class="grow" data-r="${r}">${row.map(k => groupHTML(keyBack(k), k[0] === 'x' ? ' xgroup' : '')).join('')}</div>`).join('');
@@ -429,6 +428,8 @@ function render() {
     const r = el.dataset.ang * Math.PI / 180, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r)), w = el.offsetWidth, h = el.offsetHeight;
     el.style.margin = `${Math.max(0, (w * sn + h * c - h) / 2)}px ${Math.max(0, (w * c + h * sn - w) / 2)}px`;
   });
+  // mesas colocadas a mano fuera de las filas (la CSP no deja estilos en el HTML: se ponen aquí)
+  for (const [g, o] of Object.entries(L.off || {})) { const el = $(`#groups .group[data-g="${g}"]`); if (el) { el.style.left = (+o[0] || 0) + 'px'; el.style.top = (+o[1] || 0) + 'px'; } }
   groupZoom = 1;
   if (lock) lockRoom(lock); else shapeRoom(L);
   decorateRoom($('#room'), L);
@@ -600,7 +601,8 @@ function bindExtras() {
       const top = Math.min(...rs.map(r => r.top)), bot = Math.max(...rs.map(r => r.bottom));
       const left = Math.min(...rs.map(r => r.left)), right = Math.max(...rs.map(r => r.right));
       const band = (bot - top) * 0.28;
-      if (e.clientY > top + band && e.clientY < bot - band && e.clientX > left - 60 && e.clientX < right + 60) { best = re; break; }
+      const cxs = rs.map(r => r.left + r.width / 2).sort((a, b) => a - b);
+      if (cxs.length >= 2 && e.clientY > top + band && e.clientY < bot - band && e.clientX > cxs[0] && e.clientX < cxs[cxs.length - 1]) { best = re; break; }
     }
     if (!best) {
       if (mv.mode !== 'free') {   // vuelve a su sitio y sigue al ratón libre
@@ -639,7 +641,21 @@ function bindExtras() {
     if (m.mode === 'free') {
       const o = m.L.off[key] || [0, 0];
       const dx = (m.sxEnd - m.sx) / roomScale / groupZoom, dy = (m.syEnd - m.sy) / roomScale / groupZoom;
-      m.L.off[key] = [Math.round(o[0] + dx), Math.round(o[1] + dy)];
+      let nx = o[0] + dx, ny = o[1] + dy;
+      const k = roomScale * groupZoom, r0 = m.el.getBoundingClientRect(), DX = m.sxEnd - m.sx, DY = m.syEnd - m.sy;   // dónde ha quedado (el arrastre ya se quitó)
+      const me = { left: r0.left + DX, right: r0.right + DX, top: r0.top + DY, width: r0.width, height: r0.height };
+      const mcx = me.left + me.width / 2, mcy = me.top + me.height / 2;
+      let bx = null, by = null;
+      for (const o2 of $$('#groups .group')) {
+        if (o2 === m.el) continue;
+        const r = o2.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        // columnas: mismo centro o mismo borde izquierdo / derecho
+        for (const [mine, theirs] of [[mcx, cx], [me.left, r.left], [me.right, r.right]]) { const d = theirs - mine; if (Math.abs(d) < 18 && (bx === null || Math.abs(d) < Math.abs(bx))) bx = d; }
+        const dyc = cy - mcy; if (Math.abs(dyc) < 18 && (by === null || Math.abs(dyc) < Math.abs(by))) by = dyc;
+      }
+      if (bx !== null) nx += bx / k;
+      if (by !== null) ny += by / k;
+      m.L.off[key] = [Math.round(nx), Math.round(ny)];
     } else {
       delete m.L.off[key];   // colocada en una fila: vuelve a alinearse con las demás
       m.L.rows = $$('#groups .grow').map(re => [...re.children].map(x => x.dataset.g)).filter(r => r.length);
