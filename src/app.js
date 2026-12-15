@@ -429,7 +429,7 @@ function render() {
     el.style.margin = `${Math.max(0, (w * sn + h * c - h) / 2)}px ${Math.max(0, (w * c + h * sn - w) / 2)}px`;
   });
   // mesas colocadas a mano fuera de las filas (la CSP no deja estilos en el HTML: se ponen aquí)
-  for (const [g, o] of Object.entries(L.off || {})) { const el = $(`#groups .group[data-g="${g}"]`); if (el) { el.style.left = (+o[0] || 0) + 'px'; el.style.top = (+o[1] || 0) + 'px'; } }
+  for (const [g, o] of Object.entries(L.off || {})) { const el = $(`#groups .group[data-g="${g}"]`); if (el) { el.style.left = (+o[0] || 0) + 'px'; el.style.top = (+o[1] || 0) + 'px'; el.style.zIndex = 2; } }
   groupZoom = 1;
   if (lock) lockRoom(lock); else shapeRoom(L);
   decorateRoom($('#room'), L);
@@ -655,6 +655,13 @@ function bindExtras() {
       }
       if (bx !== null) nx += bx / k;
       if (by !== null) ny += by / k;
+      // que no se salga del aula
+      const rr = $('#room').getBoundingClientRect(), pad = 6;
+      const L2 = me.left + (bx || 0), T2 = me.top + (by || 0);
+      if (L2 < rr.left + pad) nx += (rr.left + pad - L2) / k;
+      if (L2 + me.width > rr.right - pad) nx -= (L2 + me.width - rr.right + pad) / k;
+      if (T2 < rr.top + pad) ny += (rr.top + pad - T2) / k;
+      if (T2 + me.height > rr.bottom - pad) ny -= (T2 + me.height - rr.bottom + pad) / k;
       m.L.off[key] = [Math.round(nx), Math.round(ny)];
     } else {
       delete m.L.off[key];   // colocada en una fila: vuelve a alinearse con las demás
