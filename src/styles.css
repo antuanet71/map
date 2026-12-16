@@ -735,3 +735,22 @@ kbd{font:inherit;font-weight:650;background:#f3f0ea;border-radius:5px;padding:1p
 .group:hover .xhandle,.designing .xhandle{display:grid!important;z-index:7}
 .group.moving .xhandle{display:grid!important}
 .xdel svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* pizarra, mesa del profe, puerta y ventanas: más anchas, fondo suave y rótulo bien legible (el aula se ve reducida) */
+.room{padding:20px 34px 18px}
+.front{min-height:54px}
+.board{height:46px;width:480px;background:#e4eee8;border:2.5px solid #a9c8b6;border-radius:10px}
+.board::after{font-size:18px;letter-spacing:.18em;color:#2f5340;font-weight:750}
+.horizontal .board{width:46px}
+.tdesk{height:50px;padding:0 26px;border-radius:11px;background:#f7eee2;border:2.5px solid #dcc3a1;font-size:17px;font-weight:700;color:#7a5733;letter-spacing:.01em}
+.horizontal .tdesk{width:50px;padding:26px 0}
+.door{background:#f6eadc;border:2.5px solid #b8875a;border-radius:9px;box-shadow:0 0 0 4px #fff}
+.door.vw{width:40px;height:150px}
+.door.hw{height:40px;width:150px}
+.door span{font-size:16px;letter-spacing:.16em;color:#83582f;font-weight:750}
+.win.left,.win.right{width:18px}
+.win.top,.win.bottom{height:18px}
+.win.left{left:-12px}.win.right{right:-12px}.win.top{top:-12px}.win.bottom{bottom:-12px}
+.win{background:repeating-linear-gradient(90deg,#d6ecf8 0 40px,#fff 40px 44px);box-shadow:inset 0 0 0 2.5px #9fd3ef;border-radius:6px}
+.win.v{background:repeating-linear-gradient(180deg,#d6ecf8 0 40px,#fff 40px 44px)}
+.wlabel{font-size:17px;letter-spacing:.16em;color:#3f86ab;font-weight:750}

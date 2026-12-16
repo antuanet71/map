@@ -291,7 +291,7 @@ function avatarHTML(s, extraDots = true) {
   const cr = p && s.crop ? ` data-crop="${s.crop.z},${s.crop.x},${s.crop.y}"` : '';
   return `<span class="avatar" data-hue="${hueOf(s.name)}"${cr}>${p ? `<span class="ph"><img src="${p.url}" alt="" draggable="false"></span>` : esc(initials(s.name))}<span class="dots">${dots}</span></span>`;
 }
-function photoFor(s) { return photos.get(nameKey(s.name)) || (s.photo && photos.get(photoKey(s.photo))) || demoToon(s); }
+function photoFor(s) { return photos.get(nameKey(s.name)) || (s.photo && (photos.get(orlaKey(s.photo)) || photos.get(photoKey(s.photo)))) || demoToon(s); }
 // en la clase de ejemplo, cada alumno lleva su retrato ilustrado
 const demoPhotoCache = new Map();
 function demoToon(s) {
@@ -721,8 +721,8 @@ function decorateRoom(room, L) {
     w.className = `win ${side}${H ? '' : ' v'}`; w.title = 'Ventanas';
     room.appendChild(w);
     const lb = document.createElement('span'); lb.className = 'wlabel'; lb.textContent = 'Ventanas';
-    if (H || side === 'top' || side === 'bottom') { lb.style.left = '50%'; lb.style.transform = 'translateX(-50%)'; lb.style[side] = '-20px'; w.classList.remove('v'); }
-    else { lb.style.top = '50%'; lb.style[side] = '-22px'; lb.style.writingMode = 'vertical-rl'; lb.style.transform = 'translateY(-50%)' + (side === 'left' ? ' rotate(180deg)' : ''); }
+    if (H || side === 'top' || side === 'bottom') { lb.style.left = '50%'; lb.style.transform = 'translateX(-50%)'; lb.style[side] = '-36px'; w.classList.remove('v'); }
+    else { lb.style.top = '50%'; lb.style[side] = '-38px'; lb.style.writingMode = 'vertical-rl'; lb.style.transform = 'translateY(-50%)' + (side === 'left' ? ' rotate(180deg)' : ''); }
     room.appendChild(lb);
   };
   const ws = winSet(L);
@@ -740,7 +740,7 @@ function decorateRoom(room, L) {
     const vWall = wall === 'left' || wall === 'right';
     d.classList.add(vWall ? 'vw' : 'hw');
     d.style[along] = '5%';
-    d.style[wall] = '-10px';
+    d.style[wall] = '-22px';
     room.appendChild(d);
   }
 }
@@ -978,6 +978,8 @@ function guessOrder(cleans) {
   return af > nf ? 'af' : 'nf';
 }
 const photoKey = base => nameKey(cleanBase(base).replace(',', ' '));
+/* fotos de la orla: clave con todas las letras y cifras ("Nombre1" ≠ "Nombre2"); el nombre del archivo, en cambio, ignora cifras */
+const orlaKey = base => nameKey(base);
 
 /* Reduce cada foto a una miniatura cuadrada (cualquier proporción: 1:1, 4:3, 3:4, 16:9…).
    Recorte centrado; en fotos verticales se sube un poco el encuadre para no cortar la cara. */
@@ -1466,7 +1468,7 @@ async function importOrla(file) {
         if (!name) continue;
         const base = last ? `${last}, ${first}` : first;
         let blob = null; if (r.file) try { blob = await makeThumb(r.file); } catch { }
-        if (blob) { photos.set(photoKey(base), { url: URL.createObjectURL(blob), base, clean: cleanBase(base), pdf: true }); stored.push({ base, blob, framed: 2, orig: r.file }); }
+        if (blob) { photos.set(orlaKey(base), { url: URL.createObjectURL(blob), base, clean: cleanBase(base), pdf: true }); stored.push({ base, blob, framed: 2, orig: r.file }); }
         let st = c.students.find(s => nameKey(s.name) === nameKey(name));
         if (st) matched++; else { st = newStudent(name); st.first = first; st.last = last; c.students.push(st); added++; }
         if (blob) st.photo = base;
@@ -1474,8 +1476,8 @@ async function importOrla(file) {
       }
       try {
         const prev = (await DB.get('pdfPhotos')) || [];
-        const keys = new Set(stored.map(x => photoKey(x.base)));
-        await DB.set('pdfPhotos', [...prev.filter(x => !keys.has(photoKey(x.base))), ...stored]);
+        const keys = new Set(stored.map(x => orlaKey(x.base)));
+        await DB.set('pdfPhotos', [...prev.filter(x => !keys.has(orlaKey(x.base))), ...stored]);
       } catch { }
       rows.forEach(r => r.url && URL.revokeObjectURL(r.url));
       const L = arr().layout;
@@ -1494,7 +1496,7 @@ async function loadOrlaPhotos() {
     let changed = false;
     for (const x of list) if (x.framed !== 2 && (x.orig || !x.framed)) { try { x.blob = await frameImage(x.orig || x.blob, { keep: true }); x.framed = 2; changed = true; } catch { } }
     if (changed) DB.set('pdfPhotos', list).catch(() => { });
-    for (const x of list) photos.set(photoKey(x.base), { url: URL.createObjectURL(x.blob), base: x.base, clean: cleanBase(x.base), pdf: true });
+    for (const x of list) photos.set(orlaKey(x.base), { url: URL.createObjectURL(x.blob), base: x.base, clean: cleanBase(x.base), pdf: true });
   } catch { }
 }
 
