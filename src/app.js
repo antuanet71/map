@@ -942,6 +942,8 @@ function cleanBase(base) {
 function units(clean) {
   const out = []; let buf = [];
   for (const w of clean.split(' ').filter(Boolean)) {
+    // un número suelto ("Apellido 1", "Pedro II") va con la palabra anterior
+    if (!buf.length && out.length && /^(\d+|[IVX]{1,4})$/.test(w)) { out[out.length - 1] += ' ' + w; continue; }
     buf.push(w);
     if (!SMALL.has(w.toLowerCase())) { out.push(buf.join(' ')); buf = []; }
   }

@@ -3,7 +3,7 @@
    No envía nada a ningún sitio y no atiende peticiones a otros dominios.
    Al abrir la app pide la página a su propio servidor (si hay conexión) para estar al día;
    si no hay conexión, usa la copia guardada. */
-const CACHE = 'mapa-de-aula-b838d63f10f3';
+const CACHE = 'mapa-de-aula-6d3176c44ffb';
 const FILES = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).then(() => c.add(new Request('./?sw=1', { cache: 'reload' })))).then(() => self.skipWaiting()));
