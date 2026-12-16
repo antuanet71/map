@@ -294,7 +294,7 @@ async function parseOrlaPDF(u8, opts = {}) {
       let txt = '';
       for (const l of best.lines) txt += (txt && !/-$/.test(txt) ? ' ' : '') + l;
       txt = txt.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
-      const mm = /^\s*(\d+)\s*[.)\-]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
+      const mm = /^\s*(\d+)\s*[.,:)\-]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/.exec(txt) || [];
       const name = (mm[2] || txt).replace(/,\s*$/, '').trim();
       if (!name) continue;
       result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice(), crop: im.crop });
@@ -323,7 +323,7 @@ async function parseOrlaPDF(u8, opts = {}) {
         t.runs.forEach(r => used.add(r));
         const raw = await imageBytes(im.id); if (!raw) continue;
         const txt = t.text.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
-        const mm = /^\s*(?:N\s*[º°o]\.?|N\.?\s*º|Núm\.?|#)?\s*(\d+)\s*[.)\-ºª]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/i.exec(txt) || [];
+        const mm = /^\s*(?:N\s*[º°o]\.?|N\.?\s*º|Núm\.?|#)?\s*(\d+)\s*[.,:)\-ºª]?\s*(.*?)\s*(?:\(([^()]*)\))?\s*$/i.exec(txt) || [];
         const name = (mm[2] || txt).replace(/,\s*$/, '').replace(/\.$/, '').trim();
         if (name) result.students.push({ num: mm[1] ? +mm[1] : null, name, group: (mm[3] || '').trim(), jpeg: raw.slice(), crop: im.crop });
       }

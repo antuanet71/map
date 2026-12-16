@@ -749,7 +749,7 @@ function renderList() {
   const c = cls(), a = arr();
   $('#count').textContent = c.students.length;
   const q = norm(query);
-  const list = c.students.filter(s => !q || norm(s.name).includes(q)).sort((x, y) => x.name.localeCompare(y.name, 'es'));
+  const list = c.students.filter(s => !q || norm(s.name).includes(q)).sort((x, y) => x.name.localeCompare(y.name, 'es', { numeric: true }));
   const free = list.filter(s => !seatOf(a, s.id)), placed = list.filter(s => seatOf(a, s.id));
   const item = s => {
     const k = seatOf(a, s.id);
@@ -1667,7 +1667,7 @@ function openPhotosModal() {
 
 
 function openImport() {
-  const list = orphanPhotos().sort((a, b) => a.clean.localeCompare(b.clean, 'es'));
+  const list = orphanPhotos().sort((a, b) => a.clean.localeCompare(b.clean, 'es', { numeric: true }));
   if (!list.length) return toast('Todas las fotos tienen ya su alumno');
   let order = guessOrder(list.map(p => p.clean));
   const rows = list.map(p => ({ p, on: true, edited: null, det: detectOrder(p.clean) }));
@@ -1904,7 +1904,7 @@ function studentHTML(s) {
   const k = seatOf(a, s.id);
   const chips = (key, map) => Object.entries(map).map(([v, l]) => `<button class="tchip${s[key] === v ? ' on' : ''}" data-tag="${key}" data-val="${v}"><i class="dot ${v}"></i>${l}</button>`).join('');
   const mine = c.conflicts.filter(x => x.a === s.id || x.b === s.id);
-  const others = c.students.filter(o => o.id !== s.id && !mine.some(x => x.a === o.id || x.b === o.id)).sort((x, y) => x.name.localeCompare(y.name, 'es'));
+  const others = c.students.filter(o => o.id !== s.id && !mine.some(x => x.a === o.id || x.b === o.id)).sort((x, y) => x.name.localeCompare(y.name, 'es', { numeric: true }));
   const arrs = [...c.arrangements].sort((x, y) => x.createdAt - y.createdAt);
   const histRow = o => {
     const ok = seatOf(o, s.id);
