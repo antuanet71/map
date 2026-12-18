@@ -756,7 +756,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF</b><span>PDF de Educamos u otra, o una imagen de la orla</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
+  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF o imagen</b><span>Educamos, Alexia, PLC Globaleduca u otra</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button><button class="howto subtle" data-sample>¿Usas otra plataforma? Ayúdame a añadirla</button></div>`;
   else {
@@ -1149,7 +1149,7 @@ function fitSeatsToClass() {
 
 /* ---------------- ayuda: manual breve y recorrido con consejos ---------------- */
 const TOUR = [
-  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla de Educamos, de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo, y pongo las mesas que hacen falta. Al crear tu clase te enseño cómo descargar la orla.' },
+  { sel: '#sidetabs [data-stab="list"]', tab: 'list', t: 'Tus alumnos', d: 'Tráelos de la orla (Educamos, Alexia, PLC Globaleduca…), de una carpeta de fotos o escribiendo la lista. Saco nombres y fotos solo, y pongo las mesas que hacen falta. Al crear tu clase te enseño cómo descargar la orla.' },
   { sel: '#sidetabs [data-stab="design"]', tab: 'design', t: 'Tu aula', d: 'Elige la forma, cuántas mesas por fila y si van en filas o en espiga. La puerta y la mesa del profesor se arrastran; toca una pared para poner ventanas.' },
   { sel: '#stage .seat.filled', t: 'Clic y clic', d: 'Toca a un alumno y después su nuevo sitio. Si está ocupado, se cambian. También puedes arrastrarlo.' },
   { sel: '#stage .seat.filled', t: 'Doble clic: su ficha', d: 'Nombre, pistas, con quién mejor no sentarlo y dónde se ha sentado antes.' },
@@ -1196,7 +1196,7 @@ function placeTip() {
 function openHelp() {
   const item = (ic, t, d) => `<div class="hitem"><span class="hic">${ICON[ic] || ''}</span><div><b>${t}</b><p>${d}</p></div></div>`;
   modal(`<h3>Cómo funciona</h3><div class="help-list">
-    ${item('camera', '1 · Alumnos', 'Sube la orla en PDF (Educamos u otra), una carpeta de fotos («Lucía García.jpg») o escribe la lista. Pongo las mesas justas para todos.')}
+    ${item('camera', '1 · Alumnos', 'Sube la orla en PDF (Educamos, Alexia, PLC Globaleduca u otra), una carpeta de fotos («Lucía García.jpg») o escribe la lista. Pongo las mesas justas para todos.')}
     ${item('layout', '2 · Aula', 'Forma (alargada, cuadrada o ancha), mesas de 2, 4 o 5, en filas o en espiga. Añade mesas individuales, dobles o triples y arrástralas donde quieras. Arrastra la puerta y la mesa del profesor; toca una pared para las ventanas.')}
     ${item('seat', 'Colocar', 'Un clic en el alumno y otro en su sitio. Doble clic abre su ficha. ✨ Colocar propone una distribución. «Todos a la lista» levanta a toda la clase.')}
     ${item('brush', '3 · Pistas', 'Elige una pista y toca a los alumnos. En «Editar» cambias nombres y colores o creas pistas nuevas. El ojo las oculta antes de proyectar.')}
