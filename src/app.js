@@ -756,7 +756,7 @@ function renderList() {
     return `<div class="stu${k ? ' placed' : ''}" draggable="${brush ? 'false' : 'true'}" data-sid="${s.id}" title="${esc(s.name)}">${avatarHTML(s)}<span class="nm">${esc(shortName(s))}</span></div>`;
   };
   let h = '';
-  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF o imagen</b><span>Educamos, Alexia, PLC Globaleduca u otra</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo la descargo de Educamos?</button>
+  if (!c.students.length) h = `<div class="startopts"><div class="privnote">${ICON.lock}<div><b>Nombres y fotos se quedan aquí</b><span>Nada se envía por internet. Ni la orla, ni las fotos, ni los nombres.</span></div></div><button class="bigopt" data-add="orla">${ICON.file}<div><b>Orla en PDF o imagen</b><span>Educamos, Alexia, PLC Globaleduca u otra</span></div></button><button class="howto" data-guide>${ICON.help || ''}¿Cómo descargo la orla? (Educamos, Alexia)</button>
     <button class="bigopt" data-add="photos">${ICON.camera}<div><b>Carpeta de fotos</b><span>Una foto por alumno</span></div></button>
     <button class="bigopt" data-add="list">${ICON.plus}<div><b>Escribir la lista</b><span>Sin fotos</span></div></button><button class="howto subtle" data-sample>¿Usas otra plataforma? Ayúdame a añadirla</button></div>`;
   else {
@@ -1205,10 +1205,10 @@ function openHelp() {
     ${item('image', 'Imagen del mapa', 'Guarda el plano en PNG o PDF, o imprímelo. Fotos y pistas solo si tú lo eliges.')}
     ${item('lock', 'Privacidad', 'Todo se queda en este ordenador. La app tiene bloqueada cualquier conexión a internet.')}
     <div class="hkeys"><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Esc</kbd> soltar</span><span>Rueda: zoom</span></div></div>
-    <div class="mactions"><button class="pill" id="hTour">Ver el recorrido</button><button class="pill" id="hOrla">Descargar la orla de Educamos</button><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
+    <div class="mactions"><button class="pill" id="hTour">Ver el recorrido</button><button class="pill" id="hOrla">Cómo descargar la orla</button><span class="spacer"></span><button class="pill primary" data-close>Entendido</button></div>`, card => {
     card.classList.add('wide');
     card.querySelector('#hTour').onclick = startTour;
-    card.querySelector('#hOrla').onclick = openOrlaGuide;
+    card.querySelector('#hOrla').onclick = () => openOrlaGuide();
   });
 }
 
@@ -1329,16 +1329,29 @@ function openFeedback() {
 }
 
 /* ---------------- orla de Educamos ---------------- */
-function openOrlaGuide() {
+function openOrlaGuide(plat = 'edu') {
   const step = (n, t) => `<div class="gstep"><span class="gnum">${n}</span><b>${t}</b></div>`;
-  modal(`<h3>Descarga la orla de Educamos</h3>
-    <div class="guide">
+  const lstep = (n, t, d) => `<div class="glstep"><span class="gnum">${n}</span><div><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div></div>`;
+  const edu = `<div class="guide">
       <div class="gcol">${step(1, 'Evaluación › Informes')}<img class="gshot" alt="" src="__IMG_edu1__"><div class="gstep g4">${step(4, 'Descarga el PDF y súbelo aquí')}</div></div>
       <div class="gcol">${step(2, 'Listados · Listado · Orlas de fotografías · PDF')}${step(3, 'Elige clase y materia')}<img class="gshot" alt="" src="__IMG_edu2__">
         <div class="gwarn"><span class="gnum">!</span><div><b>¿Optativa?</b> Marca <b>Clases vinculadas</b> y saldrán juntos los alumnos de varias clases.</div></div></div>
-    </div>
+    </div>`;
+  const alexia = `<div class="glist">
+      ${lstep(1, 'Entra en Alexia', 'Con tu usuario de profesor o administrador, en el portal web de tu centro.')}
+      ${lstep(2, 'Gestión › Académico › Grupos', 'O directamente <b>Mis grupos</b> si eres tutor o das clase en ese grupo.')}
+      ${lstep(3, 'Elige el grupo', 'Haz clic sobre el curso o grupo del que quieres la orla.')}
+      ${lstep(4, 'Imprimir / Informes', 'Dentro de la ficha del grupo, en el icono de la impresora (arriba a la derecha). Elige <b>Orla</b>, <b>Listado con fotos</b> o <b>Ficha fotográfica de alumnos</b>: el nombre depende de tu colegio.')}
+      ${lstep(5, 'Exportar o Descargar en PDF', 'Guarda el PDF en tu ordenador y súbelo aquí.')}
+    </div>`;
+  modal(`<h3>Descarga la orla</h3>
+    <div class="seg gplat"><button data-plat="edu">Educamos</button><button data-plat="alexia">Alexia</button></div>
+    <div id="gbody"></div>
     <div class="mactions"><span class="gpriv">${ICON.lock || ''}El PDF no sale de tu ordenador</span><span class="spacer"></span><button class="pill ghost" id="gOther">¿Otra plataforma?</button><button class="pill ghost" data-close>Cerrar</button><button class="pill primary" id="gUp">Subir la orla</button></div>`, card => {
     card.classList.add('guidecard');
+    const show = k => { card.querySelector('#gbody').innerHTML = k === 'alexia' ? alexia : edu; card.querySelectorAll('[data-plat]').forEach(b => b.classList.toggle('on', b.dataset.plat === k)); };
+    card.querySelectorAll('[data-plat]').forEach(b => b.onclick = () => show(b.dataset.plat));
+    show(plat);
     card.querySelector('#gUp').onclick = () => { closeModal(); pickOrla(); };
     card.querySelector('#gOther').onclick = openSample;
   });
